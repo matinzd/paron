@@ -789,7 +789,10 @@ impl Compiler<'_> {
             icon.store_name = store.map(|_| wanted.to_string());
         } else if let Some(entry) = store {
             if self.options.in_car.is_empty() {
-                let renditions = encode_store_icon(&entry)?;
+                let (renditions, warnings) = encode_store_icon(&entry)?;
+                for warning in warnings {
+                    self.warn(set, &warning);
+                }
                 self.add_icon(set, wanted.to_string(), renditions);
                 icon.store_name = Some(wanted.to_string());
             } else {
@@ -1469,8 +1472,8 @@ impl Compiler<'_> {
             && !missing.is_empty()
         {
             let bytes = fs::read(&large.path).map_err(|error| error.to_string());
-            match bytes.and_then(|bytes| decode(&bytes)) {
-                Ok(picture) => {
+            match bytes.and_then(|bytes| decode_as_srgb(&bytes)) {
+                Ok((picture, _)) => {
                     self.draw_icon_files(&name, &bitmap(&picture), &missing, &mut icon)?;
                 }
                 // Only a catalogue that a Mac compiled can have such an icon.
@@ -1752,7 +1755,8 @@ fn encode_images(
         let named = |error: String| format!("{}: {error}", entry.file);
         let bytes = fs::read(&entry.path).map_err(|error| named(error.to_string()))?;
         let Some(kind) = vector_kind(entry, &bytes) else {
-            let image = encode_image(entry, bytes, intent, origin, is_for_atlas).map_err(named)?;
+            let image = encode_image(entry, bytes, intent, origin, is_for_atlas, &mut warnings)
+                .map_err(named)?;
             if is_for_atlas && matches!(image, Image::File(_)) {
                 warnings.push(format!(
                     "{} is an image by itself, not a part of the atlas: only a PNG and a JPEG that \
@@ -1848,6 +1852,7 @@ fn encode_image(
     intent: Intent,
     origin: Origin,
     is_for_atlas: bool,
+    warnings: &mut Vec<String>,
 ) -> Result<Image, String> {
     let scale = entry.variant.scale.into();
     let picture = |bitmap| {
@@ -1872,9 +1877,9 @@ fn encode_image(
         let heic = heif::inspect(&bytes)?;
         (ImageKind::Heic, heic.width, heic.height, heic.orientation)
     } else {
-        let image = decode(&bytes)?;
-        if !image.srgb {
-            return Err("colours other than sRGB are not supported".to_string());
+        let (image, is_wide) = decode_as_srgb(&bytes)?;
+        if is_wide {
+            warnings.push(format!("{}: {WIDE_COLOURS}", entry.file));
         }
         return Ok(picture(bitmap(&image)));
     };
@@ -1890,11 +1895,15 @@ fn encode_image(
     )))
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Result<png::Png, String> {
+/// What to say about an image with colours that only a wide screen shows.
+const WIDE_COLOURS: &str = "some colours are outside sRGB, and look less bright than with Xcode";
+
+/// The image in sRGB, and whether it had colours outside it.
+fn decode_as_srgb(bytes: &[u8]) -> Result<(png::Png, bool), String> {
     if !bytes.starts_with(png::SIGNATURE) {
         return Err("only PNG, JPEG, HEIC, PDF and SVG images are supported".to_string());
     }
-    png::decode(bytes)
+    png::decode_as_srgb(bytes)
 }
 
 /// The pixels in the order of the catalogue, alpha premultiplied.
@@ -1940,9 +1949,10 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
             .filter(|points| (1.0..=4096.0).contains(points))
             .ok_or_else(|| format!("{} has no size", entry.file))?;
         let bytes = fs::read(&entry.path).map_err(|error| format!("{}: {error}", entry.file))?;
-        let image = decode(&bytes).map_err(|error| format!("{}: {error}", entry.file))?;
-        if !image.srgb {
-            warnings.push(format!("the colours of {} are read as sRGB", entry.file));
+        let (image, is_wide) =
+            decode_as_srgb(&bytes).map_err(|error| format!("{}: {error}", entry.file))?;
+        if is_wide {
+            warnings.push(format!("{}: {WIDE_COLOURS}", entry.file));
         }
         images.push(IconImage {
             half_points: (points * 2.0) as u32,
@@ -1961,16 +1971,25 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
 }
 
 /// The picture of an extension for the App Store, which is there as an image.
-fn encode_store_icon(entry: &Entry<'_>) -> Result<Renditions, String> {
+fn encode_store_icon(entry: &Entry<'_>) -> Result<(Renditions, Vec<String>), String> {
+    let mut warnings = Vec::new();
     let named = |error: String| format!("{}: {error}", entry.file);
     let bytes = fs::read(&entry.path).map_err(|error| named(error.to_string()))?;
     let intent = Intent::Original;
-    let image = encode_image(entry, bytes, intent, Origin::default(), false).map_err(named)?;
+    let image = encode_image(
+        entry,
+        bytes,
+        intent,
+        Origin::default(),
+        false,
+        &mut warnings,
+    )
+    .map_err(named)?;
     let chunk = match image {
         Image::Picture(picture) => picture.chunk(),
         Image::File(chunk) => chunk,
     };
-    Ok(vec![(entry.variant, chunk)])
+    Ok((vec![(entry.variant, chunk)], warnings))
 }
 
 /// Each image, filed under the place of its size among all of them, and for each device a
@@ -2170,6 +2189,73 @@ mod tests {
             .collect();
         found.sort();
         found
+    }
+
+    /// Write a PNG in Display P3.
+    fn write_p3(path: &Path, side: u32, color: [u8; 3]) {
+        let mut info = ::png::Info::with_size(side, side);
+        info.color_type = ::png::ColorType::Rgb;
+        info.bit_depth = ::png::BitDepth::Eight;
+        let profile = moxcms::ColorProfile::new_display_p3().encode().unwrap();
+        info.icc_profile = Some(profile.into());
+        let mut out = Vec::new();
+        let encoder = ::png::Encoder::with_info(&mut out, info).unwrap();
+        let pixels = color.repeat((side * side) as usize);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&pixels).unwrap();
+        writer.finish().unwrap();
+        fs::write(path, out).unwrap();
+    }
+
+    #[test]
+    fn an_image_in_display_p3_is_there_in_srgb_with_its_dark_one() {
+        let catalog = catalog("display_p3");
+        let contents = r#"{"images":[{"filename":"a.png","idiom":"universal"},
+            {"filename":"b.png","idiom":"universal",
+             "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
+        add(&catalog, "Logo.imageset", contents, &[]);
+        let file = |name: &str| catalog.join("Logo.imageset").join(name);
+        write_p3(&file("a.png"), 1, [128, 96, 80]);
+        write_p3(&file("b.png"), 1, [255, 0, 0]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "Logo.imageset: b.png: some colours are outside sRGB, and look less bright than \
+              with Xcode"
+            ]
+        );
+        assert!(compiled.loose.is_empty(), "{:?}", compiled.loose);
+        let found = renditions(&compiled);
+        let names: Vec<&str> = found.iter().map(|(_, _, _, name)| name.as_str()).collect();
+        assert_eq!(names, ["a.png", "b.png"]);
+        let car = compiled.car.unwrap();
+        // As `actool` stores them: blue, green, red and alpha.
+        let has = |pixel: [u8; 4]| {
+            let frame = [b"dmp2\x01\x01\x0a\x04\x01\0\x01\0", &pixel[..]].concat();
+            car.windows(frame.len()).any(|bytes| bytes == frame)
+        };
+        assert!(has([77, 94, 134, 255]) && has([0, 0, 255, 255]));
+    }
+
+    #[test]
+    fn an_icon_in_display_p3_becomes_srgb() {
+        let catalog = catalog("display_p3_icon");
+        let contents = r#"{"images":[{"filename":"a.png","idiom":"universal","platform":"ios",
+                                      "size":"1024x1024"}]}"#;
+        add(&catalog, "AppIcon.appiconset", contents, &[]);
+        let file = catalog.join("AppIcon.appiconset/a.png");
+        write_p3(&file, 1024, [128, 96, 80]);
+        let compiled = compile_one(
+            &catalog,
+            Options {
+                app_icon: Some("AppIcon"),
+                ..Options::default()
+            },
+        );
+        assert_eq!(warnings(&compiled), Vec::<&str>::new());
+        let (_, small) = compiled.drawn.first_key_value().unwrap();
+        assert_eq!(png::decode(small).unwrap().pixels[0], [134, 94, 77, 255]);
     }
 
     /// Add a set whose files are drawings or a PNG, and compile it.

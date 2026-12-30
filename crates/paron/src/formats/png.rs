@@ -1,8 +1,12 @@
 //! PNG images, decoded to 8-bit RGBA.
 //!
 //! Reads every colour type, bit depth and interlacing the format has, and says
-//! whether the numbers mean sRGB: what the file declares about its colours is
-//! reported, not applied.
+//! whether the numbers mean sRGB. [`decode_as_srgb`] converts them when they do not.
+
+use moxcms::{
+    Chromaticity, ColorPrimaries, ColorProfile, DataColorSpace, Layout, ToneReprCurve,
+    TransformOptions, Xyzd,
+};
 
 use crate::formats::inflate::inflate;
 
@@ -37,16 +41,148 @@ struct Header {
     interlaced: bool,
 }
 
+/// What a file says about its colours.
+#[derive(Default)]
+struct Declared {
+    srgb: bool,
+    profile: Option<Vec<u8>>,
+    gamma: Option<u32>,
+    chromaticities: Option<[u32; 8]>,
+}
+
+impl Declared {
+    fn is_srgb(&self) -> bool {
+        if let Some(profile) = &self.profile {
+            return names_srgb(profile);
+        }
+        // A gamma of 1/2.2, give or take what editors round it to.
+        let is_near = |value: u32, expected| value.abs_diff(expected) < 1000;
+        let gamma = self.gamma.is_none_or(|it| is_near(it, 45455));
+        let chromaticities = self.chromaticities.unwrap_or(SRGB_CHROMATICITIES);
+        let mut pairs = chromaticities.into_iter().zip(SRGB_CHROMATICITIES);
+        self.srgb || gamma && pairs.all(|(value, expected)| is_near(value, expected))
+    }
+
+    fn profile(&self) -> Result<ColorProfile, String> {
+        if let Some(profile) = &self.profile {
+            return ColorProfile::new_from_slice(profile).map_err(named);
+        }
+        let mut profile = ColorProfile::new_srgb();
+        if let Some(values) = self.chromaticities {
+            let [white, red, green, blue] = [0, 2, 4, 6].map(|at| {
+                let part = |at: usize| values[at] as f32 / 100_000.0;
+                Chromaticity::new(part(at), part(at + 1))
+            });
+            let primaries = ColorPrimaries { red, green, blue };
+            profile.update_rgb_colorimetry(white.to_xyyb(), primaries);
+        }
+        if let Some(gamma) = self.gamma.filter(|it| *it > 0) {
+            let curve = ToneReprCurve::Parametric(vec![100_000.0 / gamma as f32]);
+            profile.cicp = None;
+            profile.red_trc = Some(curve.clone());
+            profile.green_trc = Some(curve.clone());
+            profile.blue_trc = Some(curve);
+        }
+        Ok(profile)
+    }
+}
+
 /// Decode a PNG file.
 pub fn decode(data: &[u8]) -> Result<Png, String> {
+    Ok(read(data)?.0)
+}
+
+/// Decode a PNG file and convert its colours to sRGB. A colour outside sRGB becomes the nearest one,
+/// and the second value says whether there is one.
+pub fn decode_as_srgb(data: &[u8]) -> Result<(Png, bool), String> {
+    let (mut image, declared) = read(data)?;
+    let is_wide = !image.srgb && convert(&mut image.pixels, &declared.profile()?)?;
+    image.srgb = true;
+    Ok((image, is_wide))
+}
+
+/// Convert pixels to sRGB, and say whether a colour was outside it.
+fn convert(pixels: &mut [[u8; 4]], from: &ColorProfile) -> Result<bool, String> {
+    let layout = if from.color_space == DataColorSpace::Gray {
+        Layout::GrayAlpha
+    } else {
+        Layout::Rgba
+    };
+    let transform = |from: &ColorProfile, from_layout, to: &ColorProfile, to_layout| {
+        let options = TransformOptions {
+            prefer_fixed_point: false,
+            ..TransformOptions::default()
+        };
+        from.create_transform_f32(from_layout, to, to_layout, options)
+            .map_err(named)
+    };
+    let srgb = ColorProfile::new_srgb();
+    let there = transform(from, layout, &srgb, Layout::Rgba)?;
+    // A colour outside sRGB is another one after the way back.
+    let back = match layout == Layout::Rgba && shown_area(from) > shown_area(&srgb) * 1.05 {
+        true => Some(transform(&srgb, Layout::Rgba, from, layout)?),
+        false => None,
+    };
+    let mut is_wide = false;
+    for part in pixels.chunks_mut(1 << 12) {
+        // A grey level is in each of the three colours.
+        let skipped = 4 - layout.channels();
+        let numbers: Vec<_> = part
+            .iter()
+            .flat_map(|pixel| &pixel[skipped..])
+            .map(|&it| f32::from(it) / 255.0)
+            .collect();
+        let mut converted = vec![0.0; part.len() * 4];
+        there.transform(&numbers, &mut converted).map_err(named)?;
+        if let Some(back) = &back {
+            let mut returned = vec![0.0; numbers.len()];
+            back.transform(&converted, &mut returned).map_err(named)?;
+            let pairs = numbers.as_chunks().0.iter().zip(returned.as_chunks().0);
+            is_wide |= pairs
+                .filter(|(old, _): &(&[f32; 4], &[f32; 4])| old[3] > 0.0)
+                .any(|(old, new)| {
+                    old.iter()
+                        .zip(new)
+                        .any(|(a, b)| (a - b).abs() > 1.0 / 255.0)
+                });
+        }
+        for (pixel, color) in part.iter_mut().zip(converted.as_chunks::<4>().0) {
+            for (old, new) in pixel.iter_mut().zip(&color[..3]) {
+                *old = (new * 255.0).round() as u8;
+            }
+        }
+    }
+    Ok(is_wide)
+}
+
+fn named(error: impl std::fmt::Display) -> String {
+    format!("the colour profile: {error}")
+}
+
+/// The size of the triangle of colours that a profile can show, in the chart of all colours.
+fn shown_area(profile: &ColorProfile) -> f64 {
+    let place = |color: Xyzd| {
+        let sum = color.x + color.y + color.z;
+        [color.x / sum, color.y / sum]
+    };
+    let [red, green, blue] = [
+        profile.red_colorant,
+        profile.green_colorant,
+        profile.blue_colorant,
+    ]
+    .map(place);
+    let side = |to: [f64; 2]| [to[0] - red[0], to[1] - red[1]];
+    let (one, two) = (side(green), side(blue));
+    (one[0] * two[1] - one[1] * two[0]).abs() / 2.0
+}
+
+fn read(data: &[u8]) -> Result<(Png, Declared), String> {
     let mut rest = data.strip_prefix(SIGNATURE).ok_or("not a PNG file")?;
     let mut header = None;
     let mut palette: &[u8] = &[];
     let mut transparency: &[u8] = &[];
     let mut compressed = Vec::new();
-    let mut declared_srgb = false;
-    let mut profile_srgb = None;
-    let mut measured_srgb = true;
+    let mut declared = Declared::default();
     loop {
         let (length, tail) = rest.split_first_chunk().ok_or("the file is cut short")?;
         let (kind, tail) = tail
@@ -60,14 +196,11 @@ pub fn decode(data: &[u8]) -> Result<Png, String> {
             b"PLTE" => palette = body,
             b"tRNS" => transparency = body,
             b"IDAT" => compressed.extend_from_slice(body),
-            b"sRGB" => declared_srgb = true,
-            b"iCCP" => profile_srgb = Some(is_srgb_profile(body)),
-            // A gamma of 1/2.2, give or take what editors round it to.
-            b"gAMA" => measured_srgb &= numbers(body).all(|gamma| gamma.abs_diff(45455) < 1000),
+            b"sRGB" => declared.srgb = true,
+            b"iCCP" => declared.profile = Some(profile(body)),
+            b"gAMA" => declared.gamma = numbers(body).next(),
             b"cHRM" => {
-                measured_srgb &= numbers(body)
-                    .zip(SRGB_CHROMATICITIES)
-                    .all(|(value, expected)| value.abs_diff(expected) < 1000);
+                declared.chromaticities = numbers(body).collect::<Vec<_>>().try_into().ok();
             }
             b"IEND" => break,
             // An upper-case first letter marks a chunk no reader may ignore.
@@ -81,13 +214,14 @@ pub fn decode(data: &[u8]) -> Result<Png, String> {
         rest = tail.get(4..).ok_or("the file is cut short")?;
     }
     let header = header.ok_or("the file has no header")?;
-    Ok(Png {
+    let image = Png {
         width: header.width as u32,
         height: header.height as u32,
         pixels: read_pixels(&header, &compressed, palette, transparency)?,
         gray: matches!(header.color, 0 | 4),
-        srgb: profile_srgb.unwrap_or(declared_srgb || measured_srgb),
-    })
+        srgb: declared.is_srgb(),
+    };
+    Ok((image, declared))
 }
 
 fn numbers(body: &[u8]) -> impl Iterator<Item = u32> {
@@ -136,20 +270,15 @@ fn read_header(body: &[u8]) -> Result<Header, String> {
     })
 }
 
-/// Whether an `iCCP` chunk holds an sRGB profile, going by the description
-/// inside it: the chunk's own name is whatever the editor made up.
-fn is_srgb_profile(body: &[u8]) -> bool {
+/// The colour profile in an `iCCP` chunk. An empty one is damaged.
+fn profile(body: &[u8]) -> Vec<u8> {
     /// More than any display profile needs.
     const LARGEST: usize = 1 << 22;
-    let Some(name) = body.iter().position(|&byte| byte == 0) else {
-        return false;
-    };
+    let name = body.iter().position(|&byte| byte == 0);
     // The name, its end, and a compression method come before the zlib stream.
-    let profile = body
-        .get(name + 4..)
+    name.and_then(|name| body.get(name + 4..))
         .and_then(|deflated| inflate(deflated, LARGEST).ok())
-        .unwrap_or_default();
-    names_srgb(&profile)
+        .unwrap_or_default()
 }
 
 /// Whether a colour profile is the one of sRGB, by its description.
@@ -430,6 +559,82 @@ mod tests {
         assert_eq!(levels, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
+    /// The body of an `iCCP` chunk, stored rather than compressed.
+    fn profile(profile: &[u8]) -> Vec<u8> {
+        let mut body = b"ICC Profile\0\0\x78\x01\x01".to_vec();
+        body.extend_from_slice(&(profile.len() as u16).to_le_bytes());
+        body.extend_from_slice(&(!(profile.len() as u16)).to_le_bytes());
+        body.extend_from_slice(profile);
+        body
+    }
+
+    #[test]
+    fn colours_become_those_of_actool_in_srgb() {
+        let p3 = profile(&ColorProfile::new_display_p3().encode().unwrap());
+        let adobe = profile(&ColorProfile::new_adobe_rgb().encode().unwrap());
+        let gray = profile(&ColorProfile::new_gray_with_gamma(1.0).encode().unwrap());
+        let linear = 100_000u32.to_be_bytes();
+        let bright = [
+            [255, 0, 0, 255],
+            [0, 255, 0, 255],
+            [0, 0, 255, 255],
+            [128, 128, 128, 255],
+        ];
+        // Each with its chunk, a color, what `actool` makes of it, and whether that color is
+        // also there for a wide screen.
+        let mut cases: Vec<(&[u8], &[u8], [u8; 4], [u8; 4], bool)> = vec![
+            (
+                b"iCCP",
+                &p3,
+                [192, 128, 64, 255],
+                [203, 124, 48, 255],
+                false,
+            ),
+            (b"iCCP", &p3, [128, 96, 80, 255], [134, 94, 77, 255], false),
+            (b"iCCP", &p3, [255, 0, 0, 0], [255, 0, 0, 0], false),
+            (
+                b"iCCP",
+                &adobe,
+                [192, 128, 64, 255],
+                [212, 129, 57, 255],
+                false,
+            ),
+            (b"iCCP", &adobe, [0, 255, 0, 255], [0, 255, 0, 255], true),
+            (
+                b"gAMA",
+                &linear,
+                [128, 96, 80, 255],
+                [188, 165, 152, 255],
+                false,
+            ),
+        ];
+        // A pure color is outside sRGB, and becomes the nearest one. A grey never is.
+        for color in bright {
+            cases.push((b"iCCP", &p3, color, color, color != bright[3]));
+        }
+        for (kind, body, color, expected, wide) in cases {
+            let rows = [&[0], &color[..]].concat();
+            let png = file(header(1, 1, 8, 6, 0), &[(kind, body)], &rows);
+            let (image, is_wide) = decode_as_srgb(&png).expect("decodes");
+            let differs = image.pixels[0]
+                .iter()
+                .zip(expected)
+                .any(|(one, other)| one.abs_diff(other) > 1);
+            assert!(!differs, "{color:?}: {:?}, not {expected:?}", image.pixels);
+            assert_eq!((image.srgb, is_wide), (true, wide), "{color:?}");
+        }
+        // The profile of a grey picture is for grey levels.
+        let png = file(header(1, 1, 8, 0, 0), &[(b"iCCP", &gray)], &[0, 128]);
+        let (image, is_wide) = decode_as_srgb(&png).expect("decodes");
+        assert_eq!(
+            (&image.pixels[..], is_wide),
+            (&[[188, 188, 188, 255]][..], false)
+        );
+        let damaged = file(header(1, 1, 8, 0, 0), &[(b"iCCP", b"x")], &[0, 0]);
+        let error = decode_as_srgb(&damaged).unwrap_err();
+        assert!(error.starts_with("the colour profile: "), "{error}");
+    }
+
     #[test]
     fn colours_that_are_not_srgb_are_reported() {
         let srgb = |chunks: &[(&[u8], &[u8])]| {
@@ -442,14 +647,7 @@ mod tests {
         assert!(srgb(&[(b"gAMA", &45455u32.to_be_bytes())]));
         assert!(!srgb(&[(b"gAMA", &linear)]));
         assert!(srgb(&[(b"gAMA", &linear), (b"sRGB", &[0])]));
-        // A profile, stored rather than compressed, wins over the rest.
-        let profile = |text: &[u8]| {
-            let mut body = b"ICC Profile\0\0\x78\x01\x01".to_vec();
-            body.extend_from_slice(&(text.len() as u16).to_le_bytes());
-            body.extend_from_slice(&(!(text.len() as u16)).to_le_bytes());
-            body.extend_from_slice(text);
-            body
-        };
+        // A profile wins over the rest.
         assert!(srgb(&[(b"iCCP", &profile(b"desc sRGB IEC61966-2.1"))]));
         assert!(!srgb(&[(b"iCCP", &profile(b"desc Display P3"))]));
     }

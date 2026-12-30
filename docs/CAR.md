@@ -104,6 +104,15 @@ larger ones use the same tag with `03 01 0a 04` and a predictor. An encoder
 reproducing the uncompressed frame was checked against the compiler's own bytes
 for 1×1, 2×1 and 2×2 catalogues and matched exactly.
 
+The pixels are sRGB. `actool` converts a PNG with another colour profile, or with a `gAMA` or `cHRM`
+chunk for other colours, and a colour outside sRGB becomes the nearest one. `paron` does the same. In twelve
+pictures (Display P3 with 8 and 16 bits, Adobe RGB, Generic RGB, a linear one, and grey ones), a
+pixel differed from the one of `actool` by 2 of 255 at most in the iOS 27.2 simulator. When a colour is
+outside sRGB and the profile shows more than sRGB does, `actool` adds a second rendition: gamut `1`,
+the format `RGBW` (stored `WBGR`), colour space 4 and a frame with `0a 14`. Its pixels are half floats
+of extended sRGB, where a pure red of Display P3 is `1.093, -0.227, -0.150`. `paron` does not write this one
+([issue 341](https://github.com/matinzd/paron/issues/341)).
+
 ## The rendition chunk, decoded
 
 An `ISTC` chunk is not metadata followed by pixels: it has three parts, and the
@@ -388,8 +397,8 @@ of the 1024×1024 picture, also when the icon has a `universal` picture of that 
 Lanczos with two lobes, over the sRGB values with premultiplied alpha. The outer pixels of both pictures
 are at the same place, so a step is `1023 / 119` pixels and not `1024 / 120`. The filter goes across
 first, to whole numbers, and then down. With an 8-bit sRGB picture, a pixel differs from the one of
-`actool` by 1 of 255 at most, with the alpha multiplied in. A 16-bit picture gives up to 2. `actool`
-converts a Display P3 picture to sRGB, and `paron` reads its colours as sRGB, with a warning.
+`actool` by 1 of 255 at most, with the alpha multiplied in. A 16-bit picture gives up to 2. A picture
+that is not sRGB is converted to it first, as with `actool`, and then the difference is also 1 at most.
 
 A picture for one device without a `scale` is left out, with a warning, and so is one that does not have
 the pixels of its size and scale. When no picture is left because of the pixels, it is an error, as in
