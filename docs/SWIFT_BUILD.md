@@ -128,7 +128,7 @@ This is where Swift Build helps most.
   * In `VAR=x export OTHER`, and the same with `:` or `eval`, `VAR` is lost after the command.
 
   The script of a build rule still has the `/bin/sh` of Linux. A script that calls a program that
-  `paron` does not have, such as `/usr/libexec/PlistBuddy`, stops the build.
+  `paron` does not have, such as `/usr/bin/sips`, stops the build.
 
 ### The scripts of CocoaPods
 
@@ -534,6 +534,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. With an SDK, `cc`, `clang` and the ones for C++ make code for that SDK. With `--sdk macosx` the program is for the computer that builds, as `xcrun --sdk macosx swift Script.swift` in a script. The SDK of macOS itself is only on a Mac, so elsewhere `--show-sdk-path` stops for it |
 | `xcodebuild` | Does what `paron xcodebuild` does, for scripts that make an XCFramework or build a package. `-version` prints the Xcode that the SDK comes from, which the scripts of React Native read |
 | `command` | Starts or finds a program as the shell does. On a Mac it is also a program, and `pod install` of React Native calls it |
+| `PlistBuddy` | Reads and changes a property list, for the scripts of a project. `scripts/record-plist-buddy.sh` writes what Apple's program answers to the commands in `fixtures/PlistBuddy`, and a test compares it. `Print` has the keys of a dictionary in alphabetical order, and a date in UTC. `Set` and `Add` stop at a date. `ls` and `cd`, which the help of Apple's program does not name, are not there |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
 | `exutil` | Writes the extension point that an extension of ExtensionKit is for, and the ones that an app has for others, from what the Swift compiler knows of the code. A mistake has the message of Apple's tool. `scripts/record-extension-points.sh` writes what Apple's tool makes of the code in `fixtures/ExtensionPoints`, and a test compares it. Two things are different on purpose. `generate-appextension-plist` stops at a file that it cannot read, where Apple's writes an empty list. With a mistake in each of two files, only the first one is shown |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |

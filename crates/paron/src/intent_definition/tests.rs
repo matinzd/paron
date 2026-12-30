@@ -141,10 +141,12 @@ fn the_hash_changes_with_the_types_of_the_intent() {
                 }
             }
         }
-        add_hashes(&mut definition);
+        add_hashes(&mut definition).unwrap();
         take_hashes(&mut definition)
     };
     let same = hash_with("", "");
+    // The number of an intent stays, whatever changes in Paron.
+    assert_eq!(same, ["17006031788922717924"]);
     // Measured with Apple's tool.
     assert_eq!(hash_with("INTypes", "Unused"), same);
     assert_ne!(hash_with("INTypes", "Drink"), same);

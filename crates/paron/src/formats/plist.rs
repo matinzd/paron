@@ -164,10 +164,16 @@ impl std::fmt::Display for PlistError {
 impl std::error::Error for PlistError {}
 
 pub fn parse(input: &[u8]) -> Result<Plist, PlistError> {
+    parse_text(input, false)
+}
+
+/// Read the old-style text form, with or without the types that a property list has.
+fn parse_text(input: &[u8], is_typed: bool) -> Result<Plist, PlistError> {
     let mut p = Parser {
         src: input,
         pos: 0,
         depth: 0,
+        is_typed,
     };
     let value = p.parse_value()?;
     // The whole document should be consumed (modulo trailing whitespace/comments).
@@ -189,6 +195,7 @@ pub fn parse_strings(text: &str) -> Result<Vec<(String, String)>, PlistError> {
         src: text.strip_prefix('\u{feff}').unwrap_or(text).as_bytes(),
         pos: 0,
         depth: 0,
+        is_typed: false,
     };
     let mut entries = Vec::new();
     loop {
@@ -218,6 +225,9 @@ struct Parser<'a> {
     pos: usize,
     /// How many containers are open around the current position.
     depth: usize,
+    /// Whether data is no text, and a bare `YES` is one. In a project it is the other way round,
+    /// where all are settings.
+    is_typed: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -449,7 +459,10 @@ impl<'a> Parser<'a> {
                 Some(b'>') if out.len() % 2 == 1 => {
                     self.pos += 1;
                     out.push('>');
-                    return Ok(Plist::String(out));
+                    return Ok(match self.is_typed {
+                        true => Plist::Scalar(Scalar::Data, out),
+                        false => Plist::String(out),
+                    });
                 }
                 Some(b) if b.is_ascii_hexdigit() => out.push(b.to_ascii_lowercase() as char),
                 Some(b) if b.is_ascii_whitespace() => {}
@@ -462,6 +475,9 @@ impl<'a> Parser<'a> {
     /// Read a bare token (unquoted string / number / boolean) up to a delimiter.
     fn parse_bare_token(&mut self) -> Result<Plist, PlistError> {
         let tok = self.parse_bare_token_as_string()?;
+        if self.is_typed {
+            return Ok(Plist::String(tok));
+        }
         if tok == "YES" {
             return Ok(Plist::Bool(true));
         }
@@ -506,7 +522,7 @@ pub fn parse_any(bytes: &[u8]) -> Result<Plist, String> {
     {
         return crate::formats::xmlplist::parse(text).map_err(|e| e.to_string());
     }
-    parse(bytes).map_err(|e| e.to_string())
+    parse_text(bytes, true).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

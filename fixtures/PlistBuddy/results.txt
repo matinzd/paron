@@ -1,0 +1,3817 @@
+### Print :Name
+My App
+exit 0
+### Print Name
+My App
+exit 0
+### print Name
+My App
+exit 0
+### PRINT :Name
+My App
+exit 0
+### Print  :Name
+My App
+exit 0
+### Print :Name extra
+My App
+exit 0
+### Print :Name:
+My App
+exit 0
+### Print :Name:x
+Print: Entry, ":Name:x", Does Not Exist
+exit 1
+### Print ::Name
+My App
+exit 0
+### Print :Count
+42
+exit 0
+### Print :Yes
+true
+exit 0
+### Print :Empty
+Dict {
+}
+exit 0
+### Print :List
+Array {
+    a
+    Dict {
+        Key = v & w
+    }
+}
+exit 0
+### Print :List:
+Array {
+    a
+    Dict {
+        Key = v & w
+    }
+}
+exit 0
+### Print :List:0
+a
+exit 0
+### Print :List:a
+a
+exit 0
+### Print :List:01
+Dict {
+    Key = v & w
+}
+exit 0
+### Print :List:1x
+Dict {
+    Key = v & w
+}
+exit 0
+### Print :List::0
+a
+exit 0
+### Print :List:1
+Dict {
+    Key = v & w
+}
+exit 0
+### Print :List:1:Key
+v & w
+exit 0
+### Print :List:9
+Print: Entry, ":List:9", Does Not Exist
+exit 1
+### Print :List:-1
+Print: Entry, ":List:-1", Does Not Exist
+exit 1
+### Print :Nope
+Print: Entry, ":Nope", Does Not Exist
+exit 1
+### Print ":Nope x"
+Print: Entry, ":Nope x", Does Not Exist
+exit 1
+### Print :No\:pe
+Print: Entry, ":No\:pe", Does Not Exist
+exit 1
+### Print :with space
+Print: Entry, ":with", Does Not Exist
+exit 1
+### Print ':with space'
+x
+exit 0
+### Print ":with space"
+x
+exit 0
+### Print :with\ space
+x
+exit 0
+### Print :a\:b
+colon
+exit 0
+### Print :a:b
+Print: Entry, ":a:b", Does Not Exist
+exit 1
+### Print :Name | Print :Count
+My App
+42
+exit 0
+### Print :Nope | Print :Count
+42
+Print: Entry, ":Nope", Does Not Exist
+exit 1
+### [xml] Print
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+exit 0
+### [xml] Print :List
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+	<string>a</string>
+	<dict>
+		<key>Key</key>
+		<string>v &amp; w</string>
+	</dict>
+</array>
+</plist>
+exit 0
+### [xml] Print :Name
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<string>My App</string>
+</plist>
+exit 0
+### [xml] Print :Count
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<integer>42</integer>
+</plist>
+exit 0
+### [types.plist] Print :real
+Array {
+    0.100000
+    100000002004087734272.000000
+    1.500000
+    3.000000
+    0.000000
+    0.000000
+    123456792.000000
+    -2.500000
+    999999986991104.000000
+}
+exit 0
+### [types.plist] Print :date
+Mon Jan 05 00:00:09 UTC 2026
+exit 0
+### [types.plist] Print :leap
+Tue Feb 29 23:59:59 UTC 2028
+exit 0
+### [types.plist] Print :integer
+Array {
+    -7
+    31
+}
+exit 0
+### [types.plist] Print :data
+hello
+exit 0
+### [types.plist] Print :none
+Array {
+}
+exit 0
+### [types.plist] Print :nothing
+
+exit 0
+### [types.plist] Print :text
+"a" 'b' <c> é
+exit 0
+### [types.plist] Add :new string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>new</key>
+	<string>x</string>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>0.10000000000000001</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [other.plist] Print :New
+Array {
+    n
+}
+exit 0
+### [other.plist] Set :Name x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Name</key>
+	<string>x</string>
+	<key>New</key>
+	<array>
+		<string>n</string>
+	</array>
+</dict>
+</plist>
+### [table.strings] Set :Name x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Name</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name New Name
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>New Name</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name New  Name
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>New  Name</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name   x  
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>x  </string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name 'New  Name'
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>New  Name</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name "New Name"
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>New Name</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name "a b" c
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>a b c</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name a'b c'd
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>ab cd</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name "a\"b"
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>a"b</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name a\ b
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>a b</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name a\\b
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>a\b</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name a\nb\tc\qd
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>a
+b	cqd</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name it\'s <é> $x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>it's &lt;é&gt; $x</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name ""
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string></string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string></string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name it's
+Parse Error: Unclosed Quotes
+Value Required for Set Command
+exit 1
+### Set :Name "it's"
+Parse Error: Unclosed Quotes
+Value Required for Set Command
+exit 1
+### Set Name x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>x</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :List:0 x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>x</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :List:a x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>x</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :List:9 x
+Set: Entry, ":List:9", Does Not Exist
+exit 1
+### Set :List:1:Key x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>x</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name:x y
+Set: Entry, ":Name:x", Does Not Exist
+exit 1
+### Set :Name: y
+Set: Internal Error Occurred
+exit 1
+### Set :Nope x
+Set: Entry, ":Nope", Does Not Exist
+exit 1
+### Set :List x
+Set: Cannot Perform Set On Containers
+exit 1
+### Set :Empty x
+Set: Cannot Perform Set On Containers
+exit 1
+### Set : x
+Set: Cannot Perform Set On Containers
+exit 1
+### Set
+Set: Cannot Perform Set On Containers
+exit 1
+### Set :Count 7
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>7</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count -5
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>-5</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count +8
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>8</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count 7x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>7</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count 0x10
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>0</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count 2.7
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>2</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count 99999999999999999999
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>9223372036854775807</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Count x
+Unrecognized Integer Format
+exit 0
+### Set :Count
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>0</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Yes no
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<false/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Yes YES
+exit 0
+### Set :Yes True
+exit 0
+### Set :Yes 1
+exit 0
+### Set :Yes 2
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<false/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Yes y
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<false/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Yes true x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<false/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Yes
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<false/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0 2.25
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>2.25</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0 0.1
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>0.10000000149011612</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0 1e3
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>1000</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0 123456789.123
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>123456792</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0 1.5x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>1.5</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0 x
+Unrecognized Real Format
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>0.10000000000000001</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :real:0
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>0.0</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### [types.plist] Set :data hello you
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>data</key>
+	<data>
+	aGVsbG8geW91
+	</data>
+	<key>date</key>
+	<date>2026-01-05T00:00:09Z</date>
+	<key>deep</key>
+	<array>
+		<dict>
+			<key>data</key>
+			<data>
+			AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUm
+			JygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xN
+			Tk9Q
+			</data>
+			<key>empty</key>
+			<data>
+			</data>
+		</dict>
+	</array>
+	<key>integer</key>
+	<array>
+		<integer>-7</integer>
+		<integer>31</integer>
+	</array>
+	<key>leap</key>
+	<date>2028-02-29T23:59:59Z</date>
+	<key>none</key>
+	<array/>
+	<key>nothing</key>
+	<string></string>
+	<key>real</key>
+	<array>
+		<real>0.10000000000000001</real>
+		<real>1e+20</real>
+		<real>1.5</real>
+		<real>3</real>
+		<real>0.0</real>
+		<real>9.9999999999999995e-08</real>
+		<real>123456789.125</real>
+		<real>-2.5</real>
+		<real>1000000000000000</real>
+	</array>
+	<key>text</key>
+	<string>"a" 'b' &lt;c&gt; é</string>
+</dict>
+</plist>
+### Set :Name q | Print :Name
+q
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Nope q | Set :Name r
+Set: Entry, ":Nope", Does Not Exist
+exit 1
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>r</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name q | Exit | Set :Count 8
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>8</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name q | Revert | Print :Name
+Reverting to last saved state...
+My App
+exit 0
+### Set :Name q | Save | Set :Name r
+Saving...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>r</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :S string hello there
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>S</key>
+	<string>hello there</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :S string
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>S</key>
+	<string></string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :S STRING x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>S</key>
+	<string>x</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :S string it's
+Parse Error: Unclosed Quotes
+exit 0
+### Add S string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>S</key>
+	<string>x</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add ':sp ace' string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>sp ace</key>
+	<string>x</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :a\:c string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>a:c</key>
+	<string>x</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :I integer 5
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>I</key>
+	<integer>5</integer>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :I integer x
+Unrecognized Integer Format
+exit 0
+### Add :I integer
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>I</key>
+	<integer>0</integer>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :R real 0.5
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>R</key>
+	<real>0.5</real>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :R real
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>R</key>
+	<real>0.0</real>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :B bool true
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>B</key>
+	<true/>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :B bool
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>B</key>
+	<false/>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :T data abc
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>T</key>
+	<data>
+	YWJj
+	</data>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :T data
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>T</key>
+	<data>
+	</data>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :D dict
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>D</key>
+	<dict/>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :A array
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>A</key>
+	<array/>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :A array x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>A</key>
+	<array/>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :X nothing
+Unrecognized Type: nothing
+exit 1
+### Add :X
+Unrecognized Type: 
+exit 1
+### Add
+Unrecognized Type: 
+exit 1
+### Add : string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key></key>
+	<string>x</string>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :Name string x
+Add: ":Name" Entry Already Exists
+exit 1
+### Add :List string x
+Add: ":List" Entry Already Exists
+exit 1
+### Add :Name:x string y
+Add: Can't Add Entry, ":Name:x", to Parent
+exit 1
+### Add :Empty: string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict>
+		<key></key>
+		<string>x</string>
+	</dict>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :Deep:er:key string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Deep</key>
+	<dict>
+		<key>er</key>
+		<dict>
+			<key>key</key>
+			<string>x</string>
+		</dict>
+	</dict>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :New:0 string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>New</key>
+	<dict>
+		<key>0</key>
+		<string>x</string>
+	</dict>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List: string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<string>x</string>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List:0 string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>x</string>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List:1 string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<string>x</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List:9 string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<string>x</string>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List:x string y
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>y</string>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List:1:Other string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+			<key>Other</key>
+			<string>x</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List:0:Other string x
+Add: Can't Add Entry, ":List:0:Other", to Parent
+exit 1
+### Add :List:9:Other string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<dict>
+			<key>Other</key>
+			<string>x</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Add :List: dict | Add :List:2:Key string x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<dict>
+			<key>Key</key>
+			<string>x</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Delete :Name
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Delete :Nope
+Delete: Entry, ":Nope", Does Not Exist
+exit 1
+### Delete :List:0
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Delete :List:x
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Delete :List:
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Delete :List:9
+Delete: Entry, ":List:9", Does Not Exist
+exit 1
+### Delete :List:1:Key
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict/>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Delete :Empty:
+exit 0
+### Delete :Name:x
+Delete: Entry, ":Name:x", Does Not Exist
+exit 1
+### Delete :Name:
+exit 0
+### Delete :
+Working Container has become Invalid.  Setting to :
+exit 0
+### Delete
+Working Container has become Invalid.  Setting to :
+exit 0
+### Copy :Name :Other
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Other</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Copy :Name :Count
+Copy: ":Count" Entry Already Exists
+exit 1
+### Copy :Name :List:
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<string>My App</string>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Copy :Name :List:0
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>My App</string>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Copy :Name :Name:x
+Copy: Can't Add Entry, ":Name:x", to Parent
+exit 1
+### Copy :Name :Deep:er
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Deep</key>
+	<dict>
+		<key>er</key>
+		<string>My App</string>
+	</dict>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Copy :List:1 :Empty:in
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict>
+		<key>in</key>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</dict>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Copy :List :List:0
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<array>
+			<string>a</string>
+			<dict>
+				<key>Key</key>
+				<string>v &amp; w</string>
+			</dict>
+		</array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Copy :Nope :X
+Copy: Entry, ":Nope", Does Not Exist
+exit 1
+### Copy :Name
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key></key>
+	<string>My App</string>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Merge other.plist
+Duplicate Entry Was Skipped: Name
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>New</key>
+	<array>
+		<string>n</string>
+	</array>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Merge other.plist :Empty
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict>
+		<key>Name</key>
+		<string>other</string>
+		<key>New</key>
+		<array>
+			<string>n</string>
+		</array>
+	</dict>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Merge other.plist :List:1
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+			<key>Name</key>
+			<string>other</string>
+			<key>New</key>
+			<array>
+				<string>n</string>
+			</array>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Merge other.plist :List
+Merge: Can't Add dict Entries to array
+exit 1
+### Merge other.plist :Name
+Merge: Specified Entry Must Be a Container
+exit 1
+### Merge other.plist :Nope
+Merge: ":Nope" Entry Does Not Exist
+exit 1
+### Merge list.plist
+Merge: Can't Add array Entries to dict
+exit 1
+### Merge list.plist :List
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<string>m1</string>
+		<string>m2</string>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Merge nope.plist
+Error Opening File: nope.plist [No such file or directory]
+Merge: Error Reading File: nope.plist
+exit 1
+### Merge
+Error Opening File:  [No such file or directory]
+Merge: Error Reading File: 
+exit 1
+### Import :Name text.txt
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>text of a file
+</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Import :Count text.txt
+Unrecognized Integer Format
+exit 0
+### Import :Yes yes.txt
+exit 0
+### Import :List:0 text.txt
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>text of a file
+</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Import :List:9 text.txt
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+		<data>
+		dGV4dCBvZiBhIGZpbGUK
+		</data>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Import :List text.txt
+Import: Specified Entry Must Not Be a Container
+exit 1
+### Import :New text.txt
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>New</key>
+	<data>
+	dGV4dCBvZiBhIGZpbGUK
+	</data>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Import :New:er text.txt
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>New</key>
+	<dict>
+		<key>er</key>
+		<data>
+		dGV4dCBvZiBhIGZpbGUK
+		</data>
+	</dict>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Import :New nope.txt
+Error Opening File: nope.txt [No such file or directory]
+Import: Error Reading File: nope.txt
+exit 1
+### Clear
+Unrecognized Type: 
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### Clear dict
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### Clear ARRAY
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array/>
+</plist>
+### Clear string
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<string></string>
+</plist>
+### Clear integer
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<integer>0</integer>
+</plist>
+### Clear nothing
+Unrecognized Type: nothing
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### Save
+Saving...
+exit 0
+### Exit
+exit 0
+### Revert
+Reverting to last saved state...
+exit 0
+### Nothing
+Unrecognized Command
+exit 1
+### Help
+Command Format:
+    Help - Prints this information
+    Exit - Exits the program, changes are not saved to the file
+    Save - Saves the current changes to the file
+    Revert - Reloads the last saved version of the file
+    Clear [<Type>] - Clears out all existing entries, and creates root of Type
+    Print [<Entry>] - Prints value of Entry.  Otherwise, prints file
+    Set <Entry> <Value> - Sets the value at Entry to Value
+    Add <Entry> <Type> [<Value>] - Adds Entry to the plist, with value Value
+    Copy <EntrySrc> <EntryDst> - Copies the EntrySrc property to EntryDst
+    Delete <Entry> - Deletes Entry from the plist
+    Merge <file.plist> [<Entry>] - Adds the contents of file.plist to Entry
+    Import <Entry> <file> - Creates or sets Entry the contents of file
+
+Entry Format:
+    Entries consist of property key names delimited by colons.  Array items
+    are specified by a zero-based integer index.  Examples:
+        :CFBundleShortVersionString
+        :CFBundleDocumentTypes:2:CFBundleTypeExtensions
+
+Types:
+    string
+    array
+    dict
+    bool
+    real
+    integer
+    date
+    data
+
+Examples:
+    Set :CFBundleIdentifier com.apple.plistbuddy
+        Sets the CFBundleIdentifier property to com.apple.plistbuddy
+    Add :CFBundleGetInfoString string "App version 1.0.1"
+        Adds the CFBundleGetInfoString property to the plist
+    Add :CFBundleDocumentTypes: dict
+        Adds a new item of type dict to the CFBundleDocumentTypes array
+    Add :CFBundleDocumentTypes:0 dict
+        Adds the new item to the beginning of the array
+    Delete :CFBundleDocumentTypes:0 dict
+        Deletes the FIRST item in the array
+    Delete :CFBundleDocumentTypes
+        Deletes the ENTIRE CFBundleDocumentTypes array
+
+exit 0
+### [new] Print
+File Doesn't Exist, Will Create: new.plist
+Dict {
+}
+exit 0
+### [new] Print :X
+File Doesn't Exist, Will Create: new.plist
+Print: Entry, ":X", Does Not Exist
+exit 1
+### [new] Add :X string y
+File Doesn't Exist, Will Create: new.plist
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>X</key>
+	<string>y</string>
+</dict>
+</plist>
+### [new] Set :X y
+File Doesn't Exist, Will Create: new.plist
+Set: Entry, ":X", Does Not Exist
+exit 1
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### [new] Save
+File Doesn't Exist, Will Create: new.plist
+Saving...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### [input] Print :Name | Set :Name x | Save | Set :Name y | Print :Nope | Exit | Print :Name
+Command: My App
+Command: Command: Saving...
+Command: Command: Command: Print: Entry, ":Nope", Does Not Exist
+exit 1
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>x</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### [input] Set :Name x | Print :Name
+Command: Command: x
+Command: exit 0
+### [input] Set :Name x | Exit
+Command: Command: exit 0
+### Print :Name | Foo
+Unrecognized Command
+exit 1
+### Set :Name q | Print :Name | Foo | Set :Count 8
+Unrecognized Command
+exit 1
+### Set :Name q | Save | Foo
+Unrecognized Command
+exit 1
+### Print :Name | Set :Name it's
+Parse Error: Unclosed Quotes
+Value Required for Set Command
+exit 1
+### Print :Name | Add :S string it's
+Parse Error: Unclosed Quotes
+My App
+exit 0
+### Print :Name | Add :S foo
+Unrecognized Type: foo
+exit 1
+### Print :Name | Add :S integer x
+My App
+Unrecognized Integer Format
+exit 0
+### Print :Name | Clear foo
+Unrecognized Type: foo
+My App
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### Set :Name q | Revert | Set :Count 8
+Reverting to last saved state...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>8</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name q | Quit | Bye
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### [text.plist] Foo
+Unrecognized Command
+exit 1
+### [text.plist] Print :Data | Foo
+Unrecognized Command
+exit 1
+### [text.plist] Print :Data | Print :Yes | Print :Empty
+hello
+YES
+
+exit 0
+### [text.plist] Set :Number 2
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>Empty</key>
+	<data>
+	</data>
+	<key>No</key>
+	<string>NO</string>
+	<key>Number</key>
+	<string>2</string>
+	<key>Yes</key>
+	<string>YES</string>
+</dict>
+</plist>
+### [text.plist] Set :Number 2 | Revert
+Reverting to last saved state...
+exit 0
+### Print:Name
+My App
+exit 0
+### printer
+Print: Entry, "er", Does Not Exist
+exit 1
+### SET:Name q
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### set":Name" q
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### quitter
+exit 0
+### add 'a
+Parse Error: Unclosed Quotes
+Entry Required for Add Command
+exit 1
+### add a 'b
+Parse Error: Unclosed Quotes
+Type Required for Add Command
+exit 1
+### Add :L array 'x
+Parse Error: Unclosed Quotes
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>L</key>
+	<array/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### set 'a x
+Parse Error: Unclosed Quotes
+Entry Required for Set Command
+exit 1
+### copy 'a b
+Parse Error: Unclosed Quotes
+Entry Required for Copy Command
+exit 1
+### copy a 'b
+Parse Error: Unclosed Quotes
+Two Entries Required for Copy Command
+exit 1
+### delete 'a
+Parse Error: Unclosed Quotes
+Entry Required for Delete Command
+exit 1
+### merge 'a
+Parse Error: Unclosed Quotes
+File required for Merge Command
+exit 1
+### import 'a b
+Parse Error: Unclosed Quotes
+Entry Required for Import Command
+exit 1
+### import a 'b
+Parse Error: Unclosed Quotes
+File required for Import Command
+exit 1
+### [input]  | Print :Name |  | Print :Count
+Command: Command: My App
+Command: Command: 42
+Command: exit 0
+### [input] Foo | Print :Name
+Command: Unrecognized Command
+Command: My App
+Command: exit 0
+### [input] Set :Name it's | Print :Name
+Command: Parse Error: Unclosed Quotes
+Value Required for Set Command
+Command: My App
+Command: exit 0
+### [input]  Print :Name | quit now | Print :Name
+Command: Unrecognized Command
+Command: exit 0
+### [input] bye | Print :Name
+Command: exit 0
