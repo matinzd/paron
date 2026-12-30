@@ -88,4 +88,5 @@ The container image is `docker/Dockerfile.linux-build`.
 * `.claude/skills/rust-skills`: [MIT](.claude/skills/rust-skills/LICENSE).
 * `cxx` and `compatibility` in `crates/paron/src/swift`, from the Swift project: [Apache 2.0 with the Runtime Library Exception](crates/paron/src/swift/cxx/LICENSE.txt).
 * `complex` in the same folder, from LLVM: [Apache 2.0 with the LLVM Exceptions](crates/paron/src/swift/complex/LICENSE.txt).
-* The fonts in `crates/vector/fonts`: [the licence of Foxit](crates/vector/fonts/LICENSE_FOXIT).
+* `docker/swift-build`, with changes to Swift Build: [Apache 2.0](docker/swift-build/LICENSE.txt).
+* The fonts in `crates/vector/fonts`: [the licence of Foxit](crates/vector/fonts/LICENSE_FOXIT). The fonts of the website: the Open Font License, in a file next to them.

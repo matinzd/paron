@@ -1280,7 +1280,8 @@ mod tests {
         assert_eq!(settings["OTHER_LDFLAGS"], expected);
         for (version, is_old) in [("15", true), ("16", true), ("17", false)] {
             let name = format!("PARON_LIBRARY_FOR_{version}");
-            assert_eq!(settings.contains_key(&name), is_old, "{name}");
+            let expected = is_old.then_some("-lswiftCompatibilityPacks");
+            assert_eq!(settings.get(&name).map(String::as_str), expected, "{name}");
         }
         let library = "usr/lib/swift/iphoneos/libswiftCompatibility56.a";
         assert!(folder.join(library).is_file());

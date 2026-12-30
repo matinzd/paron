@@ -24,13 +24,34 @@ macro_rules! library {
     };
 }
 
-const LIBRARIES: [(&str, &[u8]); 6] = [
+const LIBRARIES: [(&str, &[u8]); 14] = [
     // For iOS 15.0 to 15.3, which have a Swift runtime with errors.
     library!("swift", "iphoneos", "libswiftCompatibility56.a"),
     library!("swift", "iphonesimulator", "libswiftCompatibility56.a"),
     // For types with any number of parameters, before iOS 17.
     library!("swift", "iphoneos", "libswiftCompatibilityPacks.a"),
     library!("swift", "iphonesimulator", "libswiftCompatibilityPacks.a"),
+    // For a static library that somebody built for an iOS before 15. It asks for them in each app.
+    library!("swift", "iphoneos", "libswiftCompatibility50.a"),
+    library!("swift", "iphonesimulator", "libswiftCompatibility50.a"),
+    library!("swift", "iphoneos", "libswiftCompatibility51.a"),
+    library!("swift", "iphonesimulator", "libswiftCompatibility51.a"),
+    library!("swift", "iphoneos", "libswiftCompatibilityConcurrency.a"),
+    library!(
+        "swift",
+        "iphonesimulator",
+        "libswiftCompatibilityConcurrency.a"
+    ),
+    library!(
+        "swift",
+        "iphoneos",
+        "libswiftCompatibilityDynamicReplacements.a"
+    ),
+    library!(
+        "swift",
+        "iphonesimulator",
+        "libswiftCompatibilityDynamicReplacements.a"
+    ),
     library!("swift-6.2", "iphoneos", "libswiftCompatibilitySpan.dylib"),
     library!(
         "swift-6.2",

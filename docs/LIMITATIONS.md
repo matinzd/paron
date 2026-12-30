@@ -402,8 +402,6 @@ its defaults too. On a Mac, it is Xcode that shows them.
   SDK first, with the rules for an extension, and Apple's compiler has it compiled already. It is the
   only one of the iOS 27.2 SDK with this problem.
 * **A deployment target before iOS 15** stops the build, also the one of a pod.
-* **A Swift app for iOS 15.0 to 15.3** needs a library that `paron sdk prepare` copies
-  from Xcode. Without it, the build stops and says so.
 * **iOS only.** watchOS and tvOS are not supported.
 * **No install command.** Use `devicectl` on a Mac or `ideviceinstaller` on Linux
   ([more](DEVICE.md#install-and-start)).
