@@ -184,6 +184,14 @@ fn what_a_symbol_here_cannot_have_is_named() {
     }
 }
 
+/// As in the templates of <https://github.com/Finb/Bark>.
+#[test]
+fn a_style_for_the_notes_changes_no_drawing() {
+    let style = "text { fill: red } text.bold, text { font-weight: bold } text, .monochrome-0 {";
+    let symbol = changed("variable.svg", ".monochrome-0 {", style).expect("a symbol");
+    assert_eq!(describe(&symbol), fixture("actool/variable.txt"));
+}
+
 /// `actool` stores most damaged paths as they are, so they are no reason to stop.
 #[test]
 fn a_damaged_path_is_not_supported() {

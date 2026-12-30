@@ -488,7 +488,11 @@ impl<'a> Rules<'a> {
             if body.contains("/*") || body.contains('!') {
                 return Err(unsupported(format!("the style `{}`", body.trim())));
             }
-            for selector in selectors.split(',').map(str::trim) {
+            // No drawing has a text. Only the notes beside them have, as in the templates that other
+            // tools than SF Symbols make.
+            let is_for_text = |it: &&str| *it == "text" || it.starts_with("text.");
+            let selectors = selectors.split(',').map(str::trim);
+            for selector in selectors.filter(|it| !is_for_text(it)) {
                 let class = selector.strip_prefix('.').filter(|class| {
                     let is_part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | ':');
                     class.chars().all(is_part)
