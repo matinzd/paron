@@ -8,9 +8,16 @@
         <attribute name="weight" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
         <relationship name="orders" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Order" inverseName="address" inverseEntity="Order"/>
     </entity>
+    <entity name="Badge" representedClassName="Badge" syncable="YES">
+        <attribute name="name" optional="YES" attributeType="String"/>
+    </entity>
+    <entity name="Box" representedClassName="Box" syncable="YES"/>
     <entity name="Coupon" representedClassName="Coupon" syncable="YES">
         <attribute name="code" optional="YES" attributeType="String"/>
         <relationship name="customer" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Customer" inverseName="coupons" inverseEntity="Customer"/>
+    </entity>
+    <entity name="Crate" representedClassName="Crate" syncable="YES">
+        <attribute name="size" optional="YES" attributeType="String"/>
     </entity>
     <entity name="Customer" representedClassName="Customer" syncable="YES">
         <attribute name="birthday" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
@@ -58,5 +65,11 @@
         <attribute name="row_" optional="YES" transient="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="Item" inverseName="shelf" inverseEntity="Item"/>
     </entity>
+    <entity name="Theme" representedClassName="Theme" syncable="YES">
+        <attribute name="name" optional="YES" attributeType="String"/>
+    </entity>
     <entity name="Thing" representedClassName="Thing" isAbstract="YES" syncable="YES"/>
+    <entity name="Unit" representedClassName="Unit" syncable="YES" versionHashModifier="b">
+        <attribute name="name" optional="YES" attributeType="String"/>
+    </entity>
 </model>

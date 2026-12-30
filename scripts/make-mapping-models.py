@@ -377,9 +377,14 @@ def shop():
             ("Product", "Product", {"values": {"shelf": made_by("ShelfToShelf", path("shelf"))}}),
             ("Setting", "Setting", {}),
             ("Shelf", "Shelf", {}),
-            # The new name alone makes this another kind than a copy.
             ("Note", "Memo", {"values": {"labels": {"sourcekeypath": "$source.label"}}}),
             ("Label", "Label", {"values": {"notes": {"sourcemappingname": "NoteToMemo"}}}),
+            # Each has one difference that makes it another kind than a copy: the name, a parent that
+            # is gone, an entity that is not abstract any more, and another hash modifier.
+            ("Tag", "Badge", {}),
+            ("Crate", "Crate", {}),
+            ("Theme", "Theme", {}),
+            ("Unit", "Unit", {}),
             ("Draft", None, {"makes_request": "0"}),
             (None, "Coupon", {}),
         ])
