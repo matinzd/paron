@@ -366,7 +366,10 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
   `View.h`, and neither does a search path. The files that a project names are found in any case, and
   so are frameworks: `#import <openssl/ssl.h>` finds `OpenSSL.framework`. In an XCFramework, the
-  framework must have the name of the XCFramework for that.
+  framework must have the name of the XCFramework for that. `#include <endian.h>` finds `Endian.h` of
+  the SDK, but only a header that is directly in its `usr/include` and has a capital letter in its
+  name is found in this way. If a public header of a framework starts with such an include, write the
+  right case, or the build can stop with "include of non-modular header inside framework module".
 * **A `constexpr` in Objective-C++ cannot have a literal of Objective-C**, such as
   `static constexpr auto View = @17;`. The build stops with "must be initialized by a constant
   expression". Apple's clang can do this, and the open one of Swift 6.4 cannot yet. React Native
