@@ -496,8 +496,8 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 * All apps share the compiled modules of the SDK, in `~/.cache/paron/swift-build`. They needed
   720 MB for our test apps, for the simulator and for devices.
 * Other options for the compiler, such as the macros of a project or the version of Swift, need
-  other modules, about 60 MB for each set. Swift Build removes the ones that nothing used for four
-  days. `paron` has a limit for all of them
+  other modules, about 60 MB for each set. Swift Build removes the ones of C that nothing used
+  for four days. `paron` has a limit for all of them
   ([`LIMIT`](../crates/paron/src/swift_build/modules.rs)): a build that finds more, and no other
   build that uses them, removes them all, says so, and compiles the ones that it needs again.
 * On a Mac, the path of Swift Build's list of the files in the SDK is a part of the names of the

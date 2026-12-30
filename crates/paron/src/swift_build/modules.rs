@@ -1,7 +1,8 @@
 //! The folder with the compiled modules of the SDK, which all builds share.
 //!
 //! Each other set of options, such as the macros of a project, gives all modules new names. Swift
-//! Build removes only the ones that nothing used for four days, so many projects can fill the disk.
+//! Build removes only the ones of C that nothing used for four days, so many projects can fill the
+//! disk.
 
 use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
@@ -42,9 +43,9 @@ fn empty_above(limit: u64, folders: &[PathBuf]) -> io::Result<()> {
         return Ok(());
     }
     eprintln!(
-        "paron: note: the compiled modules of the SDK need {:.1} GB, so paron removes them. This \
+        "paron: note: the compiled modules of the SDK need {} GB, so paron removes them. This \
          build compiles the ones that it needs again",
-        size as f64 / 1e9
+        size / 1_000_000_000
     );
     for folder in folders {
         unless_missing(fs::remove_dir_all(folder))?;
@@ -63,7 +64,8 @@ fn size_of(folder: &Path) -> io::Result<u64> {
         size += if entry.file_type()?.is_dir() {
             size_of(&entry.path())?
         } else {
-            entry.metadata()?.len()
+            // Something that does not use the lock can remove it now.
+            unless_missing(entry.metadata())?.map_or(0, |it| it.len())
         };
     }
     Ok(size)
