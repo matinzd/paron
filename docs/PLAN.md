@@ -83,7 +83,7 @@ more than the rest.
   without its font, print colours, blurs, masks and lines without a width
   ([issue 179](https://github.com/matinzd/paron/issues/179)).
 * **The rest of asset catalogues.** Image sets, sprite atlases, data sets, symbol sets, colour sets, sticker
-  packs and the app icon compile ([`CAR.md`](CAR.md)). Left out with a warning: slicing, and images for a size class or a display gamut. The
+  packs and the app icon compile ([`CAR.md`](CAR.md)). Left out with a warning: slicing, images for a size class or a display gamut, and the 16-bit picture for colours outside sRGB ([issue 341](https://github.com/matinzd/paron/issues/341)). The
   pixel predictor of `dmp2` would make the file smaller.
 * **An app that has only an extension for Messages.** A sticker pack in an app that can start builds.
   An app without code of its own, `com.apple.product-type.application.messages`, stops the build. It

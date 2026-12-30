@@ -174,9 +174,9 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
 * **A JPEG of a sprite atlas that is not sRGB, or that is stored turned.** It is not in the picture that
   the others share. `imageNamed:` finds it, and `SKTextureAtlas` finds it when the atlas has another
   image that is in the picture. There is a warning. A HEIC is by itself with `actool` too.
-* **A PNG of a sprite atlas that is not sRGB, and a JPEG that is cut short.** The app has it as a loose
+* **A JPEG of a sprite atlas that is cut short.** The app has it as a loose
   file, so only `imageNamed:` finds it. There is a warning. A JPEG that only lacks the marker of its end
-  counts as cut short too. `actool` puts the PNG in `Assets.car`, and a JPEG when the header of its first
+  counts as cut short too. `actool` puts it in `Assets.car` when the header of its first
   scan is complete. It stops the build when that is cut.
 * **A file of a data set for one amount of memory, a graphics feature set or a display gamut.** It is
   left out, with a warning.
@@ -197,7 +197,12 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   at the edges, the shadows, the translucency and the dark and the tinted variant are left out, so
   on iOS 26 and newer the icon does not have its layers. A layer that `paron` cannot read is left
   out, with a warning. `actool` stops the build there.
-* **A PNG that is not sRGB** ships as a loose file. The app finds it by its name.
+* **The colours of a PNG or an app icon outside sRGB**, such as a pure red in Display P3. `paron` converts
+  the picture to sRGB as `actool` does, where such a colour becomes the nearest one, and prints a warning.
+  `actool` also stores the picture a second time with 16 bits, for a screen that shows Display P3
+  ([issue 341](https://github.com/matinzd/paron/issues/341)).
+* **A PNG with one of the video profiles ITU-709 and ITU-2020.** Many colours are brighter than
+  with `actool`, which reads the curve of these profiles in another way.
 * **A sticker pack that `actool` leaves out.** Without a picture of 1024×768 in its icon, which is
   for the App Store, the extension has no stickers with Xcode. Paron compiles them.
 * **A sticker whose file is missing** stops the build. `actool` builds a pack without an `Info.plist`, so
@@ -211,8 +216,6 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
 * **An app that has only an extension for Messages** (`com.apple.product-type.application.messages`)
   stops the build. Put the extension into an app that can start.
 * **Stickers in a catalogue of the older kind `.imagecatalog`** stop the build.
-* **An app icon that is not sRGB**, such as one in Display P3, is read as sRGB, with a warning. Its
-  colours look less bright than with Xcode. Export the icon as sRGB.
 * **Text in a PDF** is drawn only when its font is in the PDF. For other text there is a warning, and
   the fix is to turn it into outlines.
 * **Text in an SVG** is drawn with free fonts that have the widths of Helvetica, Times and Courier, so
