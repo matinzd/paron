@@ -12,11 +12,11 @@ use serde_json::{Value, json};
 
 use crate::settings::ResolvedSettings;
 
-/// Whether a file of a project is a framework that the build does not make. The ones of the SDK have
-/// the right names in the code already.
+/// Whether a file of a project is a framework outside the SDK, which code names in the right case
+/// already. CocoaPods writes the whole path of a framework of the SDK.
 pub(super) fn is_framework(path: &str) -> bool {
     path.ends_with(".xcframework")
-        || path.ends_with(".framework") && !path.starts_with("System/Library/")
+        || path.ends_with(".framework") && !path.contains("System/Library/")
 }
 
 /// The list for clang, or nothing for a build without frameworks. Each of them can be in `products`,
@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn a_framework_is_looked_for_in_the_products_and_in_the_search_paths() {
-        let paths = "\"/dd/Pods/Open SSL\" Frameworks /dd/Products".to_string();
+        let paths = "\"/dd/Pods/Open SSL\" Frameworks".to_string();
         let settings = ResolvedSettings {
             target: "App".to_string(),
             configuration: "Debug".to_string(),
@@ -64,7 +64,8 @@ mod tests {
             ]
             .into(),
         };
-        let files = ["Pods/OpenSSL.xcframework", "/a/OpenSSL.xcframework"];
+        let files = ["Pods/OpenSSL.xcframework", "/a/OpenSSL.framework"];
+        let files = files.into_iter().filter(|it| is_framework(it));
         let list = list(files, [&settings], Path::new("/dd/Products")).unwrap();
         let folders = list["roots"].as_array().unwrap().iter();
         let folders: Vec<_> = folders.map(|it| it["name"].as_str().unwrap()).collect();
@@ -74,11 +75,16 @@ mod tests {
             "/dd/Products/OpenSSL.framework",
         ];
         assert_eq!(folders, expected);
+        assert!(is_framework("Pods/OpenSSL.xcframework"));
     }
 
     #[test]
     fn a_build_without_frameworks_has_no_list() {
-        let files = ["App.swift", "System/Library/Frameworks/UIKit.framework"];
+        let files = [
+            "App.swift",
+            "System/Library/Frameworks/UIKit.framework",
+            "Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/UIKit.framework",
+        ];
         let files = files.into_iter().filter(|it| is_framework(it));
         assert_eq!(list(files, [], Path::new("/dd/Products")), None);
     }
