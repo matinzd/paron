@@ -267,6 +267,40 @@ fn a_workspace_builds_the_projects_of_its_scheme() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// The message is the one of Xcode.
+#[test]
+fn a_lost_target_of_another_project_stops_only_the_target_that_needs_it() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("lost");
+    copy_example("SwiftBuild/TwoProjects", &folder);
+    let project = folder.join("TwoProjects.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&project).unwrap();
+    let lost = text
+        .replace("remoteGlobalIDString = BB", "remoteGlobalIDString = CC")
+        .replace("remoteInfo = Words", "remoteInfo = Nope");
+    assert_ne!(text, lost);
+    std::fs::write(&project, lost).unwrap();
+    let run = |scheme: &str| {
+        Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "-sdk", "iphonesimulator", "-quiet"])
+            .args(["-scheme", scheme, "-workspace"])
+            .arg(folder.join("TwoProjects.xcworkspace"))
+            .output()
+            .unwrap()
+    };
+    let output = run("Words");
+    assert!(output.status.success(), "{output:?}");
+    let output = run("TwoProjects");
+    assert!(!output.status.success(), "{output:?}");
+    let said = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
+    let message = "error: This Copy Files build phase contains a reference to a missing file \
+                   'Words.framework'. (in target 'TwoProjects' from project 'TwoProjects')";
+    assert!(said.contains(message), "{said}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The scripts of CocoaPods copy the frameworks into one app, and compile and copy the resources of
 /// the pod into the other. Xcode makes the lists on a Mac.
 #[test]

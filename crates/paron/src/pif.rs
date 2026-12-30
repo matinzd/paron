@@ -737,20 +737,40 @@ impl<'a> Writer<'a> {
         if file.isa != "PBXReferenceProxy" {
             return Some(self.guid(&self.project().target_making(file)?.id));
         }
-        let proxy = self.object(&file.string("remoteRef")?).ok()?;
+        self.other_target(self.object(&file.string("remoteRef")?).ok()?)
+    }
+
+    /// The target that a proxy points to, or that makes what it points to. When the other project
+    /// has nothing with this identifier any more, Xcode takes the target with the name.
+    fn other_target(&self, proxy: &PbxObject) -> Option<String> {
         let other = self.other_project(proxy)?;
         let project = &self.members[other].project;
-        let product = project.object(&proxy.string("remoteGlobalIDString")?)?;
-        Some(guid(other, &project.target_making(product)?.id))
+        let targets = || {
+            let listed = project.project().map(|it| it.ids("targets"));
+            let listed = listed.unwrap_or_default().into_iter();
+            listed.filter_map(|it| project.object(it))
+        };
+        let id = proxy.string("remoteGlobalIDString")?;
+        let has_id =
+            |it: &&PbxObject| it.id == id || it.string("productReference") == Some(id.clone());
+        let name = proxy.string("remoteInfo");
+        let has_name = |it: &&PbxObject| name.is_some() && it.string("name") == name;
+        let target = targets().find(has_id).or_else(|| targets().find(has_name));
+        Some(guid(other, &target?.id))
+    }
+
+    /// The path of the project that a proxy points into.
+    fn container(&self, proxy: &PbxObject) -> Option<&Path> {
+        let portal = proxy.string("containerPortal")?;
+        if portal == self.project().root_object_id {
+            return Some(&self.members[self.index].path);
+        }
+        Some(self.paths.get(&portal)?)
     }
 
     /// The project of the workspace that a proxy points into.
     fn other_project(&self, proxy: &PbxObject) -> Option<usize> {
-        let portal = proxy.string("containerPortal")?;
-        if portal == self.project().root_object_id {
-            return Some(self.index);
-        }
-        let path = std::fs::canonicalize(on_disk(self.paths.get(&portal)?)).ok()?;
+        let path = std::fs::canonicalize(on_disk(self.container(proxy)?)).ok()?;
         self.members
             .iter()
             .position(|it| std::fs::canonicalize(&it.path).is_ok_and(|it| it == path))
@@ -908,15 +928,17 @@ impl<'a> Writer<'a> {
                 (Some(own), _) => (self.guid(&own), text(self.object(&own)?, "name")),
                 (None, Some(proxy)) => {
                     let proxy = self.object(&proxy)?;
-                    let name = text(proxy, "remoteInfo");
-                    let Some(other) = self.other_project(proxy) else {
-                        return Err(format!("the project of the target {name} is not here"));
+                    let mut name = dependency
+                        .string("name")
+                        .unwrap_or_else(|| text(proxy, "remoteInfo"));
+                    if let Some(container) = self.container(proxy).and_then(Path::file_name) {
+                        name = format!("{name} (from {})", container.to_string_lossy());
+                    }
+                    let Some(guid) = self.other_target(proxy) else {
+                        all.push(json!({ "name": name }));
+                        continue;
                     };
-                    let container = self.members[other].path.file_name().unwrap_or_default();
-                    (
-                        guid(other, &text(proxy, "remoteGlobalIDString")),
-                        format!("{name} (from {})", container.to_string_lossy()),
-                    )
+                    (guid, name)
                 }
                 (None, None) => {
                     let id = text(dependency, "productRef");
@@ -1124,9 +1146,10 @@ impl<'a> Writer<'a> {
         match self.maker(reference) {
             Some(other) if self.leaves_out(&other, target) => return Ok(None),
             Some(other) => value["targetReference"] = json!(other),
+            // Only the build of this target stops at it.
             None if reference.isa == "PBXReferenceProxy" => {
-                let path = text(reference, "path");
-                return Err(format!("the project that makes {path} is not here"));
+                value["name"] = json!(text(reference, "path"));
+                value["fileType"] = json!(text(reference, "fileType"));
             }
             None => value["fileReference"] = json!(self.guid(&reference.id)),
         }
@@ -1977,14 +2000,86 @@ mod tests {
         assert_eq!(found, [""; 0]);
     }
 
+    /// Measured with `xcodebuild -dumpPIF` of Xcode 27.2.
     #[test]
-    fn a_target_of_a_project_that_is_not_here_is_an_error() {
-        let project = temporary("gone").join("App.xcodeproj");
-        std::fs::create_dir_all(&project).unwrap();
-        let file = fixture("SwiftBuild/TwoProjects/TwoProjects.xcodeproj/project.pbxproj");
-        std::fs::copy(file, project.join("project.pbxproj")).unwrap();
-        let error = read(&project, None, &Scope::default()).unwrap_err();
-        assert!(error.contains("Words"), "{error}");
+    fn a_lost_product_of_another_project_is_found_by_the_name_of_its_target() {
+        let folder = temporary("lost_product");
+        let project = folder.join("TwoProjects.xcodeproj");
+        let other = folder.join("Lib/Lib.xcodeproj");
+        for (from, to) in [
+            ("TwoProjects.xcodeproj", &project),
+            ("Lib/Lib.xcodeproj", &other),
+        ] {
+            let from = fixture("SwiftBuild/TwoProjects").join(from);
+            std::fs::create_dir_all(to).unwrap();
+            std::fs::copy(from.join("project.pbxproj"), to.join("project.pbxproj")).unwrap();
+        }
+        let file = project.join("project.pbxproj");
+        let text = std::fs::read_to_string(&file).unwrap();
+        // The proxy of the product, and the one of the target.
+        let product = (
+            "BB0000000000000000000001; remoteInfo = Words",
+            "FF; remoteInfo = Words",
+        );
+        let target = (
+            "BB0000000000000000000008; remoteInfo = Words",
+            "FE; remoteInfo = Words",
+        );
+        let described = |edits: &[(&str, &str)]| {
+            let mut text = text.clone();
+            for (from, to) in edits {
+                assert!(text.contains(from), "{from}");
+                text = text.replace(from, to);
+            }
+            std::fs::write(&file, text).unwrap();
+            let objects = read(&project, None, &Scope::default()).unwrap().objects;
+            let app = &projects(&objects)[project.to_str().unwrap()]["targets"][0];
+            let of = |kind: &str| {
+                let phases = app["buildPhases"].as_array().unwrap().iter();
+                let mut phases = phases.filter(|it| it["type"].as_str().unwrap().ends_with(kind));
+                phases.next().unwrap()["buildFiles"][0].clone()
+            };
+            let (linked, copied) = (of("frameworks"), of("copy-files"));
+            for key in ["targetReference", "name", "fileType"] {
+                assert_eq!(linked[key], copied[key]);
+            }
+            (linked, app["dependencies"][0].clone())
+        };
+        let (found, dependency) = described(&[]);
+        assert!(found["targetReference"].is_string() && dependency["guid"].is_string());
+
+        // The name of the file has no part in it.
+        let renamed = ("path = Words.framework", "path = Nope.framework");
+        for edits in [
+            &[product][..],
+            &[target],
+            &[product, target],
+            &[product, renamed],
+        ] {
+            let (file, needed) = described(edits);
+            assert_eq!(
+                file["targetReference"], found["targetReference"],
+                "{edits:?}"
+            );
+            assert_eq!(needed, dependency, "{edits:?}");
+        }
+        // The identifier counts first.
+        let (file, needed) = described(&[("remoteInfo = Words", "remoteInfo = Nope")]);
+        assert_eq!(file["targetReference"], found["targetReference"]);
+        assert_eq!(needed, dependency);
+
+        // Only the build of the target stops at what is not there.
+        let lost = [product, target, ("remoteInfo = Words", "remoteInfo = Nope")];
+        let is_lost = |(file, other): (Value, Value)| {
+            assert_eq!(file["targetReference"], Value::Null);
+            assert_eq!(file["name"], "Words.framework");
+            assert_eq!(file["fileType"], "wrapper.framework");
+            assert_eq!(other, json!({ "name": "Words (from Lib.xcodeproj)" }));
+        };
+        is_lost(described(&lost));
+        std::fs::remove_dir_all(&other).unwrap();
+        is_lost(described(&[]));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     /// An empty folder for a test.
