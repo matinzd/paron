@@ -369,7 +369,7 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **A `constexpr` in Objective-C++ cannot have a literal of Objective-C**, such as
   `static constexpr auto View = @17;`. The build stops with "must be initialized by a constant
   expression". Apple's clang can do this, and the open one of Swift 6.4 cannot yet. React Native
-  apps have it with `react-native-screens` 4.17 to 4.23, and 4.24 has other code. In your own code,
+  apps have it with `react-native-screens` 4.11 to 4.23, and 4.24 has other code. In your own code,
   `static NSNumber *const View = @17;` works.
 * **A C++ method that is called without an object can crash**, where the same app from Xcode goes on.
   Such a call is a mistake in C++, and the open clang leaves out the check of `this` that Apple's

@@ -630,9 +630,14 @@ fn two_files_share_a_variable_as_with_xcode() {
         let code = format!("int shared;\nint {name}(void) {{ return shared; }}\n");
         std::fs::write(project.join(format!("HelloCxx/{name}.c")), code).unwrap();
     }
-    for (setting, builds) in [("NO", true), ("YES", false)] {
+    // Without the setting, Swift Build has a default for it.
+    for (setting, builds) in [
+        (None, true),
+        (Some("GCC_NO_COMMON_BLOCKS=NO"), true),
+        (Some("GCC_NO_COMMON_BLOCKS=YES"), false),
+    ] {
         let output = build_command(&project, "HelloCxx", &out.join("made"))
-            .arg(format!("GCC_NO_COMMON_BLOCKS={setting}"))
+            .args(setting)
             .output()
             .unwrap();
         assert_eq!(output.status.success(), builds, "{output:?}");
