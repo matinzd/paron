@@ -96,8 +96,13 @@ pub fn shows(picture: &Path) -> Result<(), String> {
 /// can have a text directly below the bar.
 fn is_empty(screen: &Png) -> bool {
     let all = screen.pixels.len();
-    let app = &screen.pixels[all / 14..all - all / 25];
+    let app = &screen.pixels[bar(screen)..all - all / 25];
     app.iter().all(|pixel| *pixel == app[0])
+}
+
+/// How many pixels the bar with the clock has.
+fn bar(screen: &Png) -> usize {
+    screen.pixels.len() / 14
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -502,7 +507,8 @@ fn property_lists(data: &[u8]) -> Vec<Plist> {
     all
 }
 
-/// `None` when two screens look the same.
+/// `None` when two screens look the same, without the bar with the clock. The system draws that, and
+/// the simulator sometimes leaves out the black area around the camera.
 fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
     /// Nobody sees such a step. The panels of glass in Bark have some.
     const NOISE: u8 = 2;
@@ -512,9 +518,9 @@ fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
     let is_different = |(one, two): &(&[u8; 4], &[u8; 4])| {
         std::iter::zip(*one, *two).any(|(a, b)| a.abs_diff(*b) > NOISE)
     };
-    let pairs = theirs.pixels.iter().zip(&ours.pixels);
-    let count = pairs.filter(is_different).count();
     let all = ours.pixels.len();
+    let pairs = theirs.pixels.iter().zip(&ours.pixels).skip(bar(ours));
+    let count = pairs.filter(is_different).count();
     (count > 0).then(|| format!("{count} of {all} pixels of the screen are different"))
 }
 

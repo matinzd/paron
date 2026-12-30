@@ -650,7 +650,7 @@ with `paron` and with Xcode. It opens both in a simulator and compares them:
 * the files, and the values in the property lists and texts;
 * the objects and values of the nibs, and the images, colours and icons of a catalogue;
 * what a program loads, exports and needs, and its entitlements;
-* the signature, and each pixel of the first screen.
+* the signature, and each pixel of the first screen below the clock.
 
 ```sh
 . scripts/tools-of-linux.sh

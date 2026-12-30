@@ -267,7 +267,7 @@ fn one_other_pixel_is_a_difference() {
 }
 
 #[test]
-fn a_screen_with_only_the_clock_is_empty() {
+fn the_bar_with_the_clock_is_not_a_part_of_the_app() {
     let screen = |rows: [u8; 28]| Png {
         width: 1,
         height: 28,
@@ -278,6 +278,12 @@ fn a_screen_with_only_the_clock_is_empty() {
     let mut rows = [0; 28];
     (rows[0], rows[27]) = (1, 2);
     assert!(is_empty(&screen(rows)));
+    let mut other = rows;
+    other[1] = 9;
+    assert_eq!(compare_screens(&screen(rows), &screen(other)), None);
+    other[2] = 9;
+    let text = compare_screens(&screen(rows), &screen(other)).unwrap();
+    assert!(text.starts_with("1 of 28 pixels"), "{text}");
     // A text directly below the clock, and one directly above the line at the bottom.
     for row in [2, 26] {
         let mut rows = rows;
