@@ -22,12 +22,14 @@ pub const COMMON: &str = "-fcommon";
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::swift::programs_and_libraries;
     use std::path::Path;
     use std::process::Command;
 
-    /// What clang makes of a file, in its own language.
+    /// What the clang of the Swift toolchain makes of a file, in its own language.
     fn made(file: &Path, options: &[&str]) -> String {
-        let output = Command::new("clang")
+        let (programs, _) = programs_and_libraries(&["swiftc".to_string()]).unwrap();
+        let output = Command::new(programs.join("clang"))
             .args(OPTIONS)
             .args([COMMON, "-target", "arm64-apple-ios15.0", "-S", "-emit-llvm"])
             .args(["-isysroot", "/", "-w", "-o", "-"])
