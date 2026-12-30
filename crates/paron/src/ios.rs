@@ -152,44 +152,11 @@ pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
     fs::create_dir_all(destination)?;
     let mut rewritten = 0;
     copy_and_rewrite(source, destination, &mut rewritten)?;
-    copy_compatibility_libraries(source, destination)?;
     copy_sticker_program(source, destination)?;
     if let Some(file) = xcode_version_file(source) {
         fs::write(destination.join(XCODE_VERSION), fs::read(file)?)?;
     }
     Ok(rewritten)
-}
-
-/// Put the libraries that Swift links into an app for an older iOS in the prepared SDK.
-///
-/// Xcode has them next to its compiler and not in the SDK, so a Linux machine that gets only
-/// the SDK would not have them. An SDK outside Xcode is prepared without them.
-fn copy_compatibility_libraries(source: &Path, destination: &Path) -> io::Result<()> {
-    let source = fs::canonicalize(source)?;
-    // `<developer>/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk`
-    let mut parents = source.ancestors().skip(3);
-    let (platform, developer) = (parents.next(), parents.nth(1));
-    let platform = platform.and_then(Path::file_stem).unwrap_or_default();
-    let libraries = developer
-        .unwrap_or(&source)
-        .join("Toolchains/XcodeDefault.xctoolchain/usr/lib/swift")
-        .join(platform.to_ascii_lowercase());
-    if platform.is_empty() || !libraries.is_dir() {
-        return Ok(());
-    }
-    let destination = destination.join("usr/lib/swift");
-    fs::create_dir_all(&destination)?;
-    for entry in fs::read_dir(libraries)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let text = name.to_string_lossy();
-        if text.starts_with("libswiftCompatibility") && text.ends_with(".a") {
-            let copy = destination.join(&name);
-            let _ = fs::remove_file(&copy);
-            fs::copy(entry.path(), copy)?;
-        }
-    }
-    Ok(())
 }
 
 /// Put the program of an extension with stickers in the prepared SDK. Xcode has it in the folder of
@@ -631,15 +598,12 @@ mod tests {
     }
 
     #[test]
-    fn preparing_an_sdk_in_xcode_adds_the_libraries_for_an_older_ios() {
-        let developer = temp_dir("compatibility");
+    fn only_the_program_for_stickers_comes_from_outside_the_sdk() {
+        let developer = temp_dir("stickers");
         let root = fake_sdk(&developer.join("Platforms/iPhoneOS.platform/Developer/SDKs"));
         let swift = developer.join("Toolchains/XcodeDefault.xctoolchain/usr/lib/swift");
-        for (platform, text) in [("iphoneos", "device"), ("iphonesimulator", "simulator")] {
-            fs::create_dir_all(swift.join(platform)).unwrap();
-            fs::write(swift.join(platform).join("libswiftCompatibility56.a"), text).unwrap();
-        }
-        fs::write(swift.join("iphoneos/libswiftCore.a"), "other").unwrap();
+        fs::create_dir_all(swift.join("iphoneos")).unwrap();
+        fs::write(swift.join("iphoneos/libswiftCompatibility56.a"), "").unwrap();
         let platform = developer.join("Platforms/iPhoneOS.platform");
         let program = platform.join(STICKER_PROGRAM);
         fs::create_dir_all(program.parent().unwrap()).unwrap();
@@ -647,9 +611,7 @@ mod tests {
 
         let out = developer.join("prepared");
         prepare_stubs(&root, &out).unwrap();
-        let copied = out.join("usr/lib/swift/libswiftCompatibility56.a");
-        assert_eq!(fs::read_to_string(copied).unwrap(), "device");
-        assert!(!out.join("usr/lib/swift/libswiftCore.a").exists());
+        assert!(!out.join("usr/lib/swift/libswiftCompatibility56.a").exists());
         let program = fs::read_to_string(out.join(STICKER_PROGRAM));
         assert_eq!(program.unwrap(), "program");
     }

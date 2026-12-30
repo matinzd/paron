@@ -39,10 +39,8 @@ removed, so it can gate a build.
 `prepare` exists because current SDKs list architectures that linkers reject
 (`arm64e.x1-ios`); it rewrites those *target lists* only, leaving the symbol
 lists a link consumes exactly as Apple shipped them
-([ADR 2](adr/0002-build-with-apples-sdk.md)). From an SDK inside Xcode it also copies
-`libswiftCompatibility*.a`, which Xcode has next to its compiler: a Swift app for iOS 15.0 to
-15.3 links one of them. The program of an extension that has only stickers is copied too, because
-such an extension has no code of its own. The `version.plist` of that Xcode is copied too, as `Xcode-version.plist`: the
+([ADR 2](adr/0002-build-with-apples-sdk.md)). From an SDK inside Xcode it also copies the program of an
+extension that has only stickers, because such an extension has no code of its own. The `version.plist` of that Xcode is copied too, as `Xcode-version.plist`: the
 `Info.plist` of an app names the Xcode of its SDK, and the App Store can ask for it. An SDK that an
 older `paron` prepared can lack some of these files, so make it again before you archive an app for the
 store or build stickers.
