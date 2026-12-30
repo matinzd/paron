@@ -432,12 +432,24 @@ let text = \"os(Linux)\"
         // In the place of the real compiler.
         fs::write(folder.join("swiftc"), "#!/bin/sh\necho \"$@\"\n").unwrap();
         fs::set_permissions(folder.join("swiftc"), fs::Permissions::from_mode(0o755)).unwrap();
-        let output = Command::new(compiler_for_manifests(&folder).unwrap())
-            .current_dir(&folder)
-            .args(["-vfsoverlay", "vfs.yaml", "-o", "a program"])
-            .env("PATH", format!("{}:/usr/bin:/bin", folder.display()))
-            .output()
-            .unwrap();
+        let compiler = compiler_for_manifests(&folder).unwrap();
+        let compile = |arguments: [&str; 4]| {
+            Command::new(&compiler)
+                .current_dir(&folder)
+                .args(arguments)
+                .env("PATH", format!("{}:/usr/bin:/bin", folder.display()))
+                .output()
+                .unwrap()
+        };
+        // A plugin has no overlay, and stays as it is.
+        let output = compile(["-L", "/api", "-lPackagePlugin", "a plugin.swift"]);
+        assert_eq!(output.stdout, b"-L /api -lPackagePlugin a plugin.swift\n");
+        assert!(
+            !compile(["-L", "/api", "-lOther", "other.swift"])
+                .status
+                .success()
+        );
+        let output = compile(["-vfsoverlay", "vfs.yaml", "-o", "a program"]);
         assert!(output.status.success(), "{output:?}");
         assert_eq!(output.stdout, b"-vfsoverlay vfs.yaml -o a program\n");
         assert_eq!(fs::read_to_string(&file).unwrap(), expected);
