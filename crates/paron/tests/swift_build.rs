@@ -196,6 +196,9 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     let expected = format!("{source}:{line}:27: error: use of undeclared identifier 'missing'\n");
     assert!(text.contains(&expected), "{text}");
     let errors = String::from_utf8(output.stderr).unwrap();
+    // Swift Build sometimes crashes, and the build then starts once more (docs/SWIFT_BUILD.md).
+    let again = "so paron starts it once more\n";
+    let errors = errors.split_once(again).map_or(&*errors, |it| it.1);
     assert_eq!(errors, "** BUILD FAILED **\n\n");
     std::fs::remove_dir_all(&out).unwrap();
 }
