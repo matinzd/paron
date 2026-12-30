@@ -75,8 +75,7 @@ fn prepare(
         return Ok(AllReady::default());
     }
     // No script runs for a build that cannot start.
-    let failed = |message| Failure(message, EXIT_FAILED);
-    let targets = targets_of(project, invocation).map_err(failed)?;
+    let targets = targets_of(project, invocation)?;
     let settings = settings_of_build(project, invocation, &targets)?;
     let platform = sdk_of_build(invocation, settings.as_ref())?;
     let mut warnings = Vec::new();
