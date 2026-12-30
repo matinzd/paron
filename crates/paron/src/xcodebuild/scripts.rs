@@ -121,7 +121,9 @@ fn environment(
     }
     let mut environment = BTreeMap::new();
     if let Some(target) = &script.settings_from {
-        let name = &target.name;
+        let found = target.target.find(project).and_then(|it| it.string("name"));
+        let name = found.or_else(|| target.target.name.clone());
+        let name = &name.unwrap_or_default();
         let folder = invocation
             .container_of_scheme()
             .with_file_name(&target.project);

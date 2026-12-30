@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::ios::IosSdk;
-use crate::pbxproj::{PbxObject, PbxProject};
+use crate::pbxproj::PbxProject;
 use crate::scheme::Scheme;
 use crate::settings::{Install, ResolvedSettings, Scope};
 use crate::swift_build::{Folders, sdk_name};
@@ -516,23 +516,14 @@ fn is_for_action(invocation: &Invocation, entry: &crate::scheme::BuildEntry) -> 
     }
 }
 
-/// Pick the target: `-target`, else the target a scheme builds, else the
-/// project's single target. A scheme's name need not match its target's.
+/// The target when no file of a scheme says it: `-target`, else the one with the name of the scheme,
+/// else the project's single target.
 fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<String, String> {
-    let from_scheme = invocation.scheme().and_then(|scheme| {
-        scheme
-            .build_entries
-            .iter()
-            .find(|entry| is_for_action(invocation, entry))
-            .or_else(|| scheme.build_entries.first())
-            .map(|entry| entry.target.clone())
-    });
-    let requested = invocation
+    match invocation
         .target
         .as_deref()
-        .or(from_scheme.as_deref())
-        .or(invocation.scheme.as_deref());
-    match requested {
+        .or(invocation.scheme.as_deref())
+    {
         Some(name) => {
             let known = project
                 .targets()
@@ -767,13 +758,19 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
-/// The target of the invocation, and the settings of its build.
+/// The first target of the invocation that is in its project, and the settings of its build.
 fn settings_to_show(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<(String, ResolvedSettings), Failure> {
-    let target = resolve_target(project, invocation);
-    let target = target.map_err(|message| Failure(message, EXIT_FAILED))?;
+    let targets = targets_of(project, invocation)?;
+    let folder = invocation.project_folder().canonicalize().ok();
+    let own = targets.iter().find(|it| it.0.canonicalize().ok() == folder);
+    let Some((_, target)) = own else {
+        let message = "the targets of the scheme are in other projects";
+        return Err(Failure(message.to_string(), EXIT_FAILED));
+    };
+    let target = target.clone();
     let (settings, _) = settings_of_target(project, invocation, &target, false)?;
     Ok((target, settings))
 }
@@ -945,8 +942,8 @@ fn unreadable_signing_files(
     problems
 }
 
-/// The targets of the scheme that are `wanted`, each with its project. As in Xcode, the
-/// identifier of a target is stronger than its name, and one that is gone is left out.
+/// The targets of the scheme that are `wanted`, each with its project. As in Xcode, one that is
+/// gone is left out.
 fn targets_of_scheme(
     invocation: &Invocation,
     wanted: impl Fn(&crate::scheme::BuildEntry) -> bool,
@@ -967,18 +964,10 @@ fn targets_of_scheme(
             .entry(project.clone())
             .or_insert_with(|| crate::xcproj::open(&project).ok());
         let Some((read, _)) = read else {
-            return Some((project, entry.target));
+            return Some((project, entry.target.name?));
         };
-        // Also the ones of another build system, which `targets()` leaves out.
-        let listed = read.project().map(|it| it.ids("targets"))?;
-        let targets: Vec<_> = listed.iter().filter_map(|it| read.object(it)).collect();
-        let has_identifier = |it: &&&PbxObject| Some(&it.id) == entry.identifier.as_ref();
-        let has_name = |it: &&&PbxObject| it.string("name").as_ref() == Some(&entry.target);
-        let target = targets
-            .iter()
-            .find(has_identifier)
-            .or_else(|| targets.iter().find(has_name));
-        Some((project, target?.string("name")?))
+        let name = entry.target.find(read)?.string("name")?;
+        Some((project, name))
     });
     targets.collect()
 }
@@ -1801,6 +1790,20 @@ mod tests {
         assert_eq!(targets("build"), ["Make", "Tool"]);
         // The identifier is of App, and the name of Tool.
         assert_eq!(targets("archive"), ["Make", "App"]);
+
+        // Xcode 27.1 and later can leave out the name of the target.
+        let only_run = "<LaunchAction><BuildableProductRunnable><BuildableReference \
+                        BlueprintIdentifier=\"T2\" ReferencedContainer=\"container:App.xcodeproj\"/>\
+                        </BuildableProductRunnable></LaunchAction>";
+        std::fs::write(
+            schemes.join("All.xcscheme"),
+            format!(
+                "<Scheme>{}{only_run}</Scheme>",
+                entry("BlueprintIdentifier=\"T1\"", "YES", "YES")
+            ),
+        )
+        .unwrap();
+        assert_eq!(targets("build"), ["App", "Tool"]);
 
         let gone = entry(
             "BlueprintIdentifier=\"T3\" BlueprintName=\"Gone\"",
