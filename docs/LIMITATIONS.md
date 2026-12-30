@@ -181,7 +181,7 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
 * **A file of a data set for one amount of memory, a graphics feature set or a display gamut.** It is
   left out, with a warning.
 * **Some parts of a symbol**: a template with a gradient, a picture, `<use>`, `<defs>` or
-  `<clipPath>`, a damaged path, a style that is not for a class (`path { }`), one with `!important`,
+  `<clipPath>`, a damaged path, a style for anything but a class or the notes (`path { }`), one with `!important`,
   and a length in per cent. The app SF Symbols does not write these. Also a template whose
   Ultralight-S, Regular-S and Black-S have margins, and another drawing in it has none. The symbol is
   left out, with a warning.
