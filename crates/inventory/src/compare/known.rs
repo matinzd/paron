@@ -71,9 +71,11 @@ impl Known {
         rules.collect::<Result<_, _>>().map(Self)
     }
 
-    pub fn check<'a>(&'a self, apps: &'a [App]) -> Checked<'a> {
+    /// Look for the rule of each difference. A rule for one app is gone only when that app is here, and
+    /// one for all apps only when all the examples are.
+    pub fn check<'a>(&'a self, apps: &'a [App], has_all_examples: bool) -> Checked<'a> {
         let mut used = vec![false; self.0.len()];
-        let apps = apps.iter().map(|app| {
+        let apps_checked = apps.iter().map(|app| {
             let mut checked = CheckedApp::default();
             for difference in &app.differences {
                 let rule = self
@@ -97,11 +99,15 @@ impl Known {
             }
             checked
         });
-        let apps = apps.collect();
+        let checked = apps_checked.collect();
         let rules = self.0.iter().zip(used);
         let gone = rules.filter(|(_, used)| !used).map(|(rule, _)| rule);
+        let gone = gone.filter(|rule| match rule.app.as_str() {
+            "*" => has_all_examples,
+            name => apps.iter().any(|app| app.name == name),
+        });
         Checked {
-            apps,
+            apps: checked,
             gone: gone.collect(),
         }
     }

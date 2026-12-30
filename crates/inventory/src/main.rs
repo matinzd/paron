@@ -35,9 +35,12 @@ fn main() -> ExitCode {
         ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
         ["summary"] => overview(report::summary).map(|text| print!("{text}")),
         ["shows", picture] => compare::shows(Path::new(picture)),
-        ["compare", folder, ref names @ ..] => compare::run(Path::new(folder), names),
+        ["compare", "--some", folder, ref names @ ..] => {
+            compare::run(Path::new(folder), names, false)
+        }
+        ["compare", folder, ref names @ ..] => compare::run(Path::new(folder), names, true),
         _ => Err(
-            "usage: inventory record | types | report | summary | shows <picture> | compare <folder> <apps>"
+            "usage: inventory record | types | report | summary | shows <picture> | compare [--some] <folder> <apps>"
                 .to_string(),
         ),
     };

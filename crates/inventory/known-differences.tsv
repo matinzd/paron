@@ -8,6 +8,13 @@
 *	*	only Paron: entitlements = {}	The signature has an empty list of entitlements, where Xcode writes none. It means the same (issue 196).
 *	Frameworks/*	only Paron: entitlements / application-identifier = *	A framework has the identifier of an app in its entitlements. The system reads only the ones of the app (issue 196).
 *	Assets.car	only Xcode: *subtype 1792*	Xcode adds the icon once more for iPhones with a screen of 1792 pixels. They use the other one (issue 197).
+*	*Assets.car	only Xcode: Image *, Glyph Cached Index *	Xcode adds pictures of a symbol in the sizes that apps use most. Without them, iOS draws the symbol itself, as for any other size (issue 197).
+*	*Assets.car	only Xcode: Vector Glyph *, DeploymentTarget 2019, *	The drawings of a symbol once more, for the pictures above.
+*	*Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).
+*	*Assets.car	*Image *: Xcode (BitsPerComponent 8, ColorModel Monochrome, Colorspace gray gamma 22, Encoding Gray, *	Xcode stores a picture with only gray pixels as gray, and Paron in colour (docs/CAR.md).
+*	*.bundle/_CodeSignature/*	only Xcode has this file	Paron does not sign a bundle without code. The signature of the app has its files.
+*	_CodeSignature/CodeResources	only Xcode: files* / *.bundle/_CodeSignature/*	The same signature, in the list of the app.
+*	*Assets.car	only Xcode: *Image * (BitsPerComponent 16, ColorModel RGB, Colorspace extended srgb, *	Xcode stores a picture with colours outside sRGB once more for a wide screen. Paron warns about it (issue 341).
 HelloCoreData	Journal.momd/*.omo	only Xcode has this file	Xcode writes the current version once more, in a form that loads faster (docs/LIMITATIONS.md).
 HelloCoreData	_CodeSignature/CodeResources	only Xcode: files* / Journal.momd/*.omo	The signature of the file above.
 HelloExtensionKit	*	only Paron: loads /usr/lib/swift/libswiftDarwin.dylib *	The linker of LLVM takes the only symbol of `libswift_Builtin_float` from `libswiftDarwin`, which gives it on. It is there from iOS 18 on.
@@ -19,14 +26,21 @@ HelloIntents	Metadata.appintents/root.ssu.yaml	only Xcode has this file	The phra
 HelloIntents	_CodeSignature/CodeResources	only Xcode: files* / *nlu*	The signature of the model.
 HelloIntents	_CodeSignature/CodeResources	only Xcode: files* / Metadata.appintents/root.ssu.yaml	The signature of the phrases for the model.
 HelloAssets	Assets.car	*Image Turned turned.heic universal 2x*	Xcode adds a HEIC picture once more, with fewer colours, for older systems (issue 197).
-HelloAssets	Assets.car	only Xcode: Image Drop *	Xcode adds pictures of a symbol in the sizes that apps use most. Without them, iOS draws the symbol itself, as for any other size (issue 197).
-HelloAssets	Assets.car	only Xcode: PackedImage *	The same pictures, put together in one.
 HelloAssets	Assets.car	PackedImage Sprites *: Xcode (*	The pictures of a sprite atlas are at other places in the large one, so it has another size (docs/CAR.md).
 HelloAssets	Coins.atlasc/*	*	The images of a texture atlas are at other places in the large picture (docs/ASSETS.md).
-HelloAssets	Assets.car	Icon Image AppIcon icon-tinted-180.png *: Xcode (*ColorModel Monochrome*	Xcode stores a picture with only gray pixels as gray, and Paron in colour (docs/CAR.md).
 HelloAssets	Assets.car	only Paron: *Image AppIcon *pad *	The app is only for iPhones, and Paron also stores the icon for an iPad (issue 197).
 HelloStickers	PlugIns/Stickers.appex/Fruit.stickerpack/Orange.png	the bytes are different	The frames, their times and their pixels are the same. Only the compression of the picture differs.
-HelloResources	Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).
-Packages	Kit_Kit.bundle/_CodeSignature/*	only Xcode has this file	Paron does not sign a bundle without code. The signature of the app has its files.
-Packages	_CodeSignature/CodeResources	only Xcode: files* / Kit_Kit.bundle/_CodeSignature/*	The same signature, in the list of the app.
 Packages	Packages	only Xcode: needs _swift_getTypeByMangledNameInContext*2	The linker of LLVM takes more code away that nothing calls.
+Fresh	Fresh	only Paron: loads /System/Library/Frameworks/SwiftUI.framework/SwiftUI *	Only code that nothing calls uses SwiftUI. The linker of LLVM takes the code away, as the one of Xcode does, but it still loads the framework.
+Bark	Watch/*	only Xcode has this file	Paron does not build an app for a watch, and warns about it (docs/LIMITATIONS.md).
+Bark	_CodeSignature/CodeResources	only Xcode: files* / Watch/*	The signature of the app for the watch.
+Bark	PlugIns/NotificationContentExtension.appex/Assets.car	only Paron: Color * pad *	The extension is only for iPhones, and Paron also stores the colour for an iPad (issue 197).
+Bark	QRScannerAssets.bundle/Assets.car	Image scan_qr_focus *: Xcode (*, EdgeInsets *	Paron does not cut an image that stretches into its parts, and warns about it (issue 65).
+Thunderbird	App*x*@2x*.png	a pixel differs by *	The app icon is a file of Icon Composer. Paron makes one flat picture of it, and warns about it (docs/LIMITATIONS.md).
+Thunderbird	Assets.car	only *: Icon Image App *	The app icon is a file of Icon Composer. Paron makes one flat picture of it, and warns about it (docs/LIMITATIONS.md).
+Thunderbird	Assets.car	only Xcode: Icon* App*	The parts of the icon with layers.
+Thunderbird	Assets.car	only Xcode: * App_Assets/*	The parts of the icon with layers.
+Thunderbird	Assets.car	the catalogue: Xcode (Appearances *	The icon of Xcode has a tinted and a light one too.
+Thunderbird	Thunderbird	only Xcode: needs _*	The linker of LLVM takes more code away that nothing calls.
+Thunderbird	Thunderbird	only Xcode: loads /usr/lib/swift/libswift_Builtin_float.dylib *	Only the code that the linker of LLVM takes away uses it.
+Thunderbird		591 of 3162132 pixels of the screen are different	The logo has colours outside sRGB. Paron stores it in sRGB, and warns about it (issue 341).

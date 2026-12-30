@@ -667,3 +667,12 @@ GitHub does this and runs all tests on a Mac when a pull request changes the cod
 on Linux, with its own engine and tools and the linker of LLVM. Three things are only on Linux, so
 this does not test them: the Swift compiler for Linux, the macros that `paron` adds to it, and a disk
 where the case of the letters counts.
+
+Three apps of others are compared in the same way ([workflow](../.github/workflows/real-apps.yml)): Bark,
+Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-apps) says for each where its
+sources are, at which commit, and what to do before a build. This downloads the sources and runs the scripts
+of the project, so on your own Mac do it only for an app that you trust:
+
+```sh
+scripts/compare-with-xcode.sh target/compare real-apps/Bark
+```

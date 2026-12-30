@@ -35,14 +35,15 @@ struct App {
 }
 
 /// Compare the apps in `folder`, and write `report.html` and `summary.md` there. An error when there
-/// is a difference that nobody knew, or when a known one is gone.
-pub fn run(folder: &Path, names: &[&str]) -> Result<(), String> {
+/// is a difference that nobody knew, or when a known one is gone. When only some of the apps are
+/// here, a rule for all apps can be needed by another one.
+pub fn run(folder: &Path, names: &[&str], has_all_examples: bool) -> Result<(), String> {
     let known = Known::read(include_str!("../known-differences.tsv"))?;
     let apps: Vec<App> = names
         .iter()
         .map(|name| compare(&folder.join(name), name))
         .collect::<Result<_, _>>()?;
-    let checked = known.check(&apps);
+    let checked = known.check(&apps, has_all_examples);
     let summary = report::markdown(&apps, &checked);
     print!("{summary}");
     let page = report::html(&apps, &checked);
@@ -501,13 +502,18 @@ fn property_lists(data: &[u8]) -> Vec<Plist> {
     all
 }
 
-/// `None` when each pixel of two screens is the same.
+/// `None` when two screens look the same.
 fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
+    /// Nobody sees such a step. The panels of glass in Bark have some.
+    const NOISE: u8 = 2;
     if (theirs.width, theirs.height) != (ours.width, ours.height) {
         return Some("the screens have another size".to_string());
     }
+    let is_different = |(one, two): &(&[u8; 4], &[u8; 4])| {
+        std::iter::zip(*one, *two).any(|(a, b)| a.abs_diff(*b) > NOISE)
+    };
     let pairs = theirs.pixels.iter().zip(&ours.pixels);
-    let count = pairs.filter(|(one, two)| one != two).count();
+    let count = pairs.filter(is_different).count();
     let all = ours.pixels.len();
     (count > 0).then(|| format!("{count} of {all} pixels of the screen are different"))
 }
