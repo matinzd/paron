@@ -184,12 +184,12 @@ A new app of React Native 0.89 builds on Linux. Three things are different from 
 
 ### Expo
 
-A new app of Expo 58 builds on Linux too, with the steps for React Native. Three parts of Expo work
+Apps of Expo 57 and 58 build on Linux too, with the steps for React Native. Some parts of Expo work
 only on a Mac, so change them after each `npm install`, and before `pod install`:
 
 ```sh
 cd node_modules
-sed -i "s|xcrun --sdk macosx clang|clang -target arm64-apple-ios16.4 -nostdlib --ld-path=$HOME/.local/share/paron/tools/Paron.xctoolchain/usr/bin/ld|" \
+sed -i -E "s#(xcrun --sdk macosx )?clang -x c#clang -target arm64-apple-ios16.4 -nostdlib --ld-path=$HOME/.local/share/paron/tools/Paron.xctoolchain/usr/bin/ld -x c#" \
   expo-modules-jsi/apple/scripts/create-stub-xcframework.sh
 cp @expo/modules-macros-linux-*/ExpoModulesMacros expo-modules-macros/apple/ExpoModulesMacros
 sed -i "s/process.platform !== 'darwin'/false/" expo-modules-autolinking/build/platforms/apple/apple.js
@@ -198,9 +198,11 @@ sed -i "s/process.platform !== 'darwin'/false/" expo-modules-autolinking/build/p
 * The first one compiles an empty library, which only `pod install` looks at. It is for a Mac,
   and `paron` has no SDK for one.
 * The second one is the program of Expo's macros. Expo has it for Linux too, but its pods name the
-  one for a Mac.
-* The third one looks for the classes of the modules. Without it the build stops, with "Scanning for
-  @ExpoModule classes didn't complete".
+  one for a Mac. Before `expo-modules-macros` 0.21.0 it is only for a Mac, so leave this line out
+  with Expo 57, and with an `expo-modules-core` before 58.0.23. The modules of Expo 57 build without
+  it, but a module that uses these macros stops the build.
+* The third one is for Expo 58, and changes nothing in Expo 57. It looks for the classes of the
+  modules. Without it the build stops, with "Scanning for @ExpoModule classes didn't complete".
 
 ### Programs for a Mac
 
