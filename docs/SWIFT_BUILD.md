@@ -89,7 +89,8 @@ This is where Swift Build helps most.
   from more than one project. A product of one project goes into another without more work. The
   messages for a wrong workspace or scheme, and the exit codes, are the ones of Xcode.
 * **Schemes.** `-list` shows the schemes that Xcode shows, with the ones that Xcode makes for a
-  target without a scheme file. The schemes of the packages of an app, and of the projects that a project
+  target without a scheme file. A build takes the targets that Xcode takes, also an app that only the
+  launch or profile part of a scheme names. The schemes of the packages of an app, and of the projects that a project
   refers to, are not in the list.
 * **A package without a project.** `paron xcodebuild -scheme Kit` in the folder of a `Package.swift`
   builds the package, as the scripts of Expo do. The schemes are the ones that Xcode makes: one for

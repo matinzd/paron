@@ -234,7 +234,9 @@ only a Mac has, and five small changes to Swift Build.
 ### 6. Real-project settings
 
 * **`.xcconfig` files.** `baseConfigurationReference` is followed through the group tree, `#include`
-  is expanded in place, and `$(inherited)` extends the value from further up. `paron` reads them for
+  is expanded in place, and `$(inherited)` extends the value from further up. As in Xcode, the file
+  to include is next to the one that names it, or else next to a file that led there (the nearest
+  first), or else in the folder of the project. `paron` reads them for
   `-showBuildSettings` and to choose the platform; for a build, Swift Build reads them itself.
 * **`CODE_SIGN_ENTITLEMENTS`.** The app's own entitlements file is what the signature carries.
   With no `--profile`, one that grants the bundle identifier is found automatically, preferring

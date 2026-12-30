@@ -86,8 +86,11 @@ mod tests {
     fn too_many_modules_are_removed_when_no_build_uses_them() {
         let folder = std::env::temp_dir().join("paron_modules");
         let _ = fs::remove_dir_all(&folder);
+        // The end of a build. To close the file is not enough here: a program that another test
+        // starts at this moment has it open too.
+        let end = |build: File| build.unlock().unwrap();
         // Without a folder there is nothing to remove.
-        drop(open(&folder, 0).unwrap());
+        end(open(&folder, 0).unwrap());
         let fill = || {
             for name in ["explicit/UIKit-1.pcm", "implicit/2/UIKit-2.pcm"] {
                 let file = folder.join(name);
@@ -102,16 +105,17 @@ mod tests {
             names
         };
         fill();
-        drop(open(&folder, 100).unwrap());
+        end(open(&folder, 100).unwrap());
         assert_eq!(names(), ["explicit", "implicit", "lock"]);
 
         // Two builds at the same time.
         let one = open(&folder, 100).unwrap();
         let two = open(&folder, 99).unwrap();
-        drop(one);
+        end(one);
         let three = open(&folder, 99).unwrap();
         assert_eq!(names(), ["explicit", "implicit", "lock"]);
-        drop((two, three));
+        end(two);
+        end(three);
 
         let _last = open(&folder, 99).unwrap();
         assert_eq!(names(), ["lock"]);

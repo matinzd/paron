@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::ios::IosSdk;
-use crate::pbxproj::PbxProject;
+use crate::pbxproj::{PbxObject, PbxProject};
 use crate::scheme::Scheme;
 use crate::settings::{Install, ResolvedSettings, Scope};
 use crate::swift_build::{Folders, sdk_name};
@@ -94,7 +94,7 @@ pub struct Invocation {
 const EXIT_USAGE: i32 = 64;
 /// An unknown action, target or scheme, or a build that failed.
 const EXIT_FAILED: i32 = 65;
-/// No project, or one that does not exist.
+/// No project, or one that does not exist. Also a scheme that has nothing for the action.
 const EXIT_NO_PROJECT: i32 = 66;
 /// A destination that is not there.
 const EXIT_DESTINATION: i32 = 70;
@@ -388,7 +388,9 @@ impl Invocation {
                 self.scheme_folder = Some(folder.clone());
                 // Any entry: a scheme can have targets that are not for this action.
                 let targets = targets_of_scheme(self, |_| true);
-                targets.into_iter().next().map(|(project, _)| project)
+                let project = targets.into_iter().next().map(|(project, _)| project);
+                // One with nothing to build has its error later, as it is there.
+                project.or_else(|| projects.first().cloned())
             }
             None => projects.into_iter().find(|it| {
                 let project = crate::xcproj::open(it);
@@ -939,7 +941,8 @@ fn unreadable_signing_files(
     problems
 }
 
-/// The targets of the scheme that are `wanted`, each with its project.
+/// The targets of the scheme that are `wanted`, each with its project. As in Xcode, the
+/// identifier of a target is stronger than its name, and one that is gone is left out.
 fn targets_of_scheme(
     invocation: &Invocation,
     wanted: impl Fn(&crate::scheme::BuildEntry) -> bool,
@@ -949,15 +952,29 @@ fn targets_of_scheme(
         .scheme()
         .into_iter()
         .flat_map(|it| it.build_entries);
+    let mut projects = BTreeMap::new();
     let entries = entries.filter(|it| wanted(it));
-    let targets = entries.map(|entry| {
+    let targets = entries.filter_map(|entry| {
         let project = entry.project.map(|it| folder.with_file_name(it));
         // A project that has a new name can have the old one in its schemes.
         let project = project.filter(|it| it.is_dir());
-        (
-            project.unwrap_or_else(|| folder.to_path_buf()),
-            entry.target,
-        )
+        let project = project.unwrap_or_else(|| folder.to_path_buf());
+        let read = projects
+            .entry(project.clone())
+            .or_insert_with(|| crate::xcproj::open(&project).ok());
+        let Some((read, _)) = read else {
+            return Some((project, entry.target));
+        };
+        // Also the ones of another build system, which `targets()` leaves out.
+        let listed = read.project().map(|it| it.ids("targets"))?;
+        let targets: Vec<_> = listed.iter().filter_map(|it| read.object(it)).collect();
+        let has_identifier = |it: &&&PbxObject| Some(&it.id) == entry.identifier.as_ref();
+        let has_name = |it: &&&PbxObject| it.string("name").as_ref() == Some(&entry.target);
+        let target = targets
+            .iter()
+            .find(has_identifier)
+            .or_else(|| targets.iter().find(has_name));
+        Some((project, target?.string("name")?))
     });
     targets.collect()
 }
@@ -966,16 +983,25 @@ fn targets_of_scheme(
 fn targets_of(
     project: &PbxProject,
     invocation: &Invocation,
-) -> Result<Vec<(PathBuf, String)>, String> {
-    let targets = match invocation.target {
-        Some(_) => Vec::new(),
-        None => targets_of_scheme(invocation, |entry| is_for_action(invocation, entry)),
-    };
-    if targets.is_empty() {
-        let target = resolve_target(project, invocation)?;
-        return Ok(vec![(invocation.project_folder().to_path_buf(), target)]);
+) -> Result<Vec<(PathBuf, String)>, Failure> {
+    if let Some(scheme) = invocation.used_scheme() {
+        let targets = targets_of_scheme(invocation, |entry| is_for_action(invocation, entry));
+        if targets.is_empty() {
+            let action = match invocation.action {
+                Action::Archive => "archive",
+                _ => "build",
+            };
+            let message = format!(
+                "Scheme {} is not currently configured for the {action} action.",
+                scheme.name
+            );
+            return Err(Failure(message, EXIT_NO_PROJECT));
+        }
+        return Ok(targets);
     }
-    Ok(targets)
+    let target = resolve_target(project, invocation);
+    let target = target.map_err(|it| Failure(it, EXIT_FAILED))?;
+    Ok(vec![(invocation.project_folder().to_path_buf(), target)])
 }
 
 /// `build`.
@@ -994,7 +1020,10 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
         }
         Err(e) => {
             eprintln!("xcodebuild: error: {e}");
-            eprintln!("** BUILD FAILED **");
+            // Xcode does not say it for a build that it does not start.
+            if e.1 != EXIT_NO_PROJECT {
+                eprintln!("** BUILD FAILED **");
+            }
             e.1
         }
     }
@@ -1208,7 +1237,7 @@ fn with_request<T>(
     work: impl FnOnce(&crate::swift_build::Request) -> Result<T, String>,
 ) -> Result<T, Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
-    let targets = targets_of(project, invocation).map_err(failed)?;
+    let targets = targets_of(project, invocation)?;
     let configuration = &configuration_of(project, invocation);
     let settings = settings_of_build(project, invocation, &targets)?;
     let setting = |name| settings.as_ref().and_then(|it| it.non_empty(name));
@@ -1261,7 +1290,7 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
             }
             match e.1 {
                 EXIT_INTERRUPTED => eprintln!("** ARCHIVE INTERRUPTED **"),
-                EXIT_NO_ARCHIVE => {}
+                EXIT_NO_ARCHIVE | EXIT_NO_PROJECT => {}
                 _ => eprintln!("** ARCHIVE FAILED **"),
             }
             e.1
@@ -1729,17 +1758,29 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("paron_entries_{}", std::process::id()));
         let schemes = folder.join("App.xcodeproj/xcshareddata/xcschemes");
         std::fs::create_dir_all(&schemes).unwrap();
+        let text = "{ objects = {
+            P = {isa = PBXProject; targets = (T0, T2, T1); };
+            T0 = {isa = PBXLegacyTarget; name = Make; };
+            T1 = {isa = PBXNativeTarget; name = App; };
+            T2 = {isa = PBXNativeTarget; name = Tool; };
+        }; rootObject = P; }";
+        std::fs::write(folder.join("App.xcodeproj/project.pbxproj"), text).unwrap();
         let entry = |target: &str, running: &str, archiving: &str| {
             format!(
                 "<BuildActionEntry buildForRunning=\"{running}\" buildForArchiving=\"{archiving}\">\
-                 <BuildableReference BlueprintName=\"{target}\" \
+                 <BuildableReference {target} \
                  ReferencedContainer=\"container:App.xcodeproj\"/></BuildActionEntry>"
             )
         };
         let text = format!(
-            "<Scheme><BuildAction><BuildActionEntries>{}{}</BuildActionEntries></BuildAction></Scheme>",
-            entry("Tool", "YES", "NO"),
-            entry("App", "NO", "YES")
+            "<Scheme><BuildAction><BuildActionEntries>{}{}{}</BuildActionEntries></BuildAction></Scheme>",
+            entry("BlueprintName=\"Make\"", "YES", "YES"),
+            entry("BlueprintName=\"Tool\"", "YES", "NO"),
+            entry(
+                "BlueprintIdentifier=\"T1\" BlueprintName=\"Tool\"",
+                "NO",
+                "YES"
+            )
         );
         std::fs::write(schemes.join("All.xcscheme"), text).unwrap();
         let project = folder.join("App.xcodeproj");
@@ -1750,8 +1791,25 @@ mod tests {
             let all = targets_of_scheme(&invocation, |entry| is_for_action(&invocation, entry));
             all.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
         };
-        assert_eq!(targets("build"), ["Tool"]);
-        assert_eq!(targets("archive"), ["App"]);
+        assert_eq!(targets("build"), ["Make", "Tool"]);
+        // The identifier is of App, and the name of Tool.
+        assert_eq!(targets("archive"), ["Make", "App"]);
+
+        let gone = entry(
+            "BlueprintIdentifier=\"T3\" BlueprintName=\"Gone\"",
+            "YES",
+            "YES",
+        );
+        std::fs::write(
+            schemes.join("All.xcscheme"),
+            format!("<Scheme>{gone}</Scheme>"),
+        )
+        .unwrap();
+        let invocation = parse(&args(&["archive", "-project", project, "-scheme", "All"]));
+        let (read, _) = crate::xcproj::open(&folder.join("App.xcodeproj")).unwrap();
+        let error = targets_of(&read, &invocation.unwrap()).unwrap_err();
+        let expected = "Scheme All is not currently configured for the archive action.";
+        assert_eq!((error.0.as_str(), error.1), (expected, EXIT_NO_PROJECT));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

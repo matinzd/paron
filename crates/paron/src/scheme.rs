@@ -19,8 +19,8 @@ use crate::pbxproj::{PbxObject, PbxProject};
 pub struct Scheme {
     /// The scheme's name (its file name without `.xcscheme`).
     pub name: String,
-    /// Targets the build action lists, in order, with the configuration each
-    /// entry asks for.
+    /// The targets of the build action, in order, with the configuration each entry asks for.
+    /// After them, what the launch and profile actions run.
     pub build_entries: Vec<BuildEntry>,
     /// What runs before and after the build, or why this cannot be read.
     pub build_scripts: Option<Result<Scripts, String>>,
@@ -65,8 +65,10 @@ pub struct ScriptTarget {
 /// One `<BuildActionEntry>` of a scheme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildEntry {
-    /// The target's name as the entry refers to it (`BlueprintName`).
+    /// The target's name as the entry refers to it (`BlueprintName`). It can be an old one.
     pub target: String,
+    /// The object of the target in the project (`BlueprintIdentifier`).
+    pub identifier: Option<String>,
     /// The project that has the target, from the folder of the project or workspace of the
     /// scheme.
     pub project: Option<String>,
@@ -250,6 +252,7 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         if let Some(target) = target {
             scheme.build_entries.push(BuildEntry {
                 target,
+                identifier: attribute(body, "BlueprintIdentifier"),
                 project: attribute(body, "ReferencedContainer")
                     .and_then(|it| it.strip_prefix("container:").map(str::to_string)),
                 build_for_running: is_built_for("buildForRunning"),
@@ -260,10 +263,50 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         rest = &entry[end..];
     }
 
+    // Xcode also builds what the scheme runs. `build` always builds the app of the launch
+    // action. The entry of an app decides if it is in an archive, and one without an entry is.
+    let root = xml::parse(text).ok();
+    for (action, is_launch) in [("LaunchAction", true), ("ProfileAction", false)] {
+        let Some(app) = root.as_ref().and_then(|it| what_runs(it.child(action)?)) else {
+            continue;
+        };
+        let is_app = |it: &&mut BuildEntry| {
+            let is_same = match (&it.identifier, &app.identifier) {
+                (Some(one), Some(other)) => one == other,
+                _ => it.target == app.target,
+            };
+            is_same && it.project == app.project
+        };
+        match scheme.build_entries.iter_mut().find(is_app) {
+            Some(entry) => entry.build_for_running |= is_launch,
+            None => scheme.build_entries.push(BuildEntry {
+                build_for_running: is_launch,
+                ..app
+            }),
+        }
+    }
+
     if scheme.build_entries.is_empty() && scheme.launch_configuration.is_none() {
         return Err("no build entries and no launch action".to_string());
     }
     Ok(scheme)
+}
+
+/// The app that a launch or profile action runs, on this device or from one that is near it.
+fn what_runs(action: &Element) -> Option<BuildEntry> {
+    let kinds = ["BuildableProductRunnable", "RemoteRunnable"];
+    let runnable = kinds.iter().find_map(|it| action.child(it))?;
+    let reference = runnable.child("BuildableReference")?;
+    let text = |name| reference.attribute(name).map(str::to_string);
+    let project = reference.attribute("ReferencedContainer");
+    Some(BuildEntry {
+        target: text("BlueprintName")?,
+        identifier: text("BlueprintIdentifier"),
+        project: project.and_then(|it| it.strip_prefix("container:").map(str::to_string)),
+        build_for_running: true,
+        build_for_archiving: true,
+        configuration: None,
+    })
 }
 
 /// The kind of an action that is a script.
@@ -697,6 +740,61 @@ mod coverage {
             .find(|entry| entry.target == "A & B")
             .expect("main");
         assert!(main.build_for_running);
+    }
+
+    #[test]
+    fn what_a_scheme_runs_is_built_too() {
+        // What Xcode 27.2 builds for these schemes.
+        let reference = |name: &str| {
+            format!(
+                "<BuildableReference BlueprintName=\"{name}\" \
+                 ReferencedContainer=\"container:App.xcodeproj\"/>"
+            )
+        };
+        let runs = |action: &str, element: &str, name: &str| {
+            let reference = reference(name);
+            format!(
+                "<{action} buildConfiguration=\"Debug\"><{element}>{reference}</{element}></{action}>"
+            )
+        };
+        let launch = runs("LaunchAction", "BuildableProductRunnable", "App");
+        let profile = runs("ProfileAction", "BuildableProductRunnable", "Other");
+        let entry = |name: &str, flags: &str| {
+            let reference = reference(name);
+            format!("<BuildActionEntry {flags}>{reference}</BuildActionEntry>")
+        };
+        let not_running = entry("App", "buildForRunning=\"NO\"");
+        let not_archived = entry("App", "buildForArchiving=\"NO\"");
+        let other = entry("Other", "");
+        let remote = runs("LaunchAction", "RemoteRunnable", "App");
+        let settings_only = runs("LaunchAction", "MacroExpansion", "App");
+        let cases: [(String, &[&str], &[&str]); 8] = [
+            (launch.clone(), &["App"], &["App"]),
+            (format!("{launch}{profile}"), &["App"], &["App", "Other"]),
+            (
+                format!("{other}{launch}"),
+                &["Other", "App"],
+                &["Other", "App"],
+            ),
+            (not_running.clone(), &[], &["App"]),
+            (format!("{not_running}{launch}"), &["App"], &["App"]),
+            (format!("{not_archived}{launch}"), &["App"], &[]),
+            (remote, &["App"], &["App"]),
+            (settings_only, &[], &[]),
+        ];
+        for (text, build, archive) in cases {
+            let scheme = parse(&format!("<Scheme>{text}</Scheme>"), "App").expect("parses");
+            let names = |wanted: fn(&BuildEntry) -> bool| {
+                let entries = scheme.build_entries.iter().filter(|it| wanted(it));
+                entries.map(|it| it.target.as_str()).collect::<Vec<_>>()
+            };
+            assert_eq!(names(|it| it.build_for_running), build, "build of {text}");
+            assert_eq!(
+                names(|it| it.build_for_archiving),
+                archive,
+                "archive of {text}"
+            );
+        }
     }
 
     #[test]
