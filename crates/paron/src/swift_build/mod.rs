@@ -5,6 +5,7 @@ mod empty_pods;
 mod letter_case;
 mod log;
 mod mac_programs;
+mod modules;
 mod names;
 mod platforms;
 
@@ -179,6 +180,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
 
     let caches = crate::swift::caches()?.join("swift-build");
     let toolchain = Toolchain::default();
+    let modules = caches.join("modules");
+    let _modules = modules::open(&modules, modules::LIMIT)
+        .map_err(|error| format!("{}: {error}", modules.display()))?;
     let mut settings = settings(request.settings, &caches);
     if cfg!(not(target_os = "macos")) {
         let file = write("mac-paths.sh", &mac_paths())?;
@@ -471,8 +475,15 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
         // the folder of the project, with an argument of the compiler as its name.
         ("COMPILER_INDEX_STORE_ENABLE", "NO"),
         // All apps share the compiled modules of the SDK.
-        ("SDK_EXPLICIT_MODULES_OUTPUT_PATH", &modules("explicit")),
-        ("MODULE_CACHE_DIR", &modules("implicit")),
+        (
+            "SDK_EXPLICIT_MODULES_OUTPUT_PATH",
+            &modules(modules::EXPLICIT),
+        ),
+        ("MODULE_CACHE_DIR", &modules(modules::IMPLICIT)),
+        // On a Mac, the compiler gets a file from here with the names of all files in the SDK. Its
+        // path is a part of the names of the modules, so with one for each build folder, no app
+        // finds the modules of another one.
+        ("SDK_STAT_CACHE_DIR", &caches.display().to_string()),
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
