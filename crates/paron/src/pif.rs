@@ -1573,6 +1573,12 @@ fn add_attributes(value: &mut Value, attributes: &[String]) -> Result<(), String
             "Weak" => value["shouldLinkWeakly"] = flag(true),
             "Public" => value["headerVisibility"] = json!("public"),
             "Private" => value["headerVisibility"] = json!("private"),
+            // The code that `mig` makes of a `.defs` file.
+            "Client" | "Server" => {
+                let other = value.get("migCodegenFiles").is_some();
+                let one = attribute.to_ascii_lowercase();
+                value["migCodegenFiles"] = json!(if other { "both" } else { &one });
+            }
             // What Xcode takes for granted.
             "Required" | "Project" => {}
             other => return Err(format!("the attribute {other} is not supported")),
@@ -2120,6 +2126,25 @@ mod tests {
         let text = format!("{{ objects = {{ {objects} }}; rootObject = P; }}");
         std::fs::write(project.join("project.pbxproj"), text).unwrap();
         project
+    }
+
+    /// The values are from `xcodebuild -dumpPIF`.
+    #[test]
+    fn a_file_in_a_phase_keeps_its_attributes() {
+        for (attributes, expected) in [
+            (&["Client"][..], json!({"migCodegenFiles": "client"})),
+            (&["Server"], json!({"migCodegenFiles": "server"})),
+            (&["Client", "Server"], json!({"migCodegenFiles": "both"})),
+            (&["Server", "Client"], json!({"migCodegenFiles": "both"})),
+            (&["Weak", "Required"], json!({"shouldLinkWeakly": "true"})),
+        ] {
+            let mut value = json!({});
+            let attributes: Vec<_> = attributes.iter().map(|it| it.to_string()).collect();
+            add_attributes(&mut value, &attributes).unwrap();
+            assert_eq!(value, expected, "{attributes:?}");
+        }
+        let unknown = add_attributes(&mut json!({}), &["Other".to_string()]);
+        assert_eq!(unknown.unwrap_err(), "the attribute Other is not supported");
     }
 
     /// What `xcodebuild -dumpPIF` has for each way to put an intent definition into a target.
