@@ -49,7 +49,8 @@ struct Declared {
     gamma: Option<u32>,
     chromaticities: Option<[u32; 8]>,
     is_gray: bool,
-    has_palette: bool,
+    /// Whether the colours are in a palette that has no transparency.
+    is_solid_palette: bool,
 }
 
 impl Declared {
@@ -121,8 +122,8 @@ pub fn decode_as_srgb(data: &[u8]) -> Result<(Png, Option<String>), String> {
         None => Ok(false),
     });
     let warning = match converted {
-        // `actool` has no picture for a wide screen of one with a palette.
-        Ok(is_wide) => (is_wide && !declared.has_palette).then(|| WIDE_COLOURS.to_string()),
+        // `actool` has no picture for a wide screen of one with such a palette.
+        Ok(is_wide) => (is_wide && !declared.is_solid_palette).then(|| WIDE_COLOURS.to_string()),
         Err(error) => Some(format!("{error}, so the colours are read as sRGB")),
     };
     Ok((image, warning))
@@ -227,7 +228,8 @@ fn read(data: &[u8]) -> Result<(Png, Declared), String> {
             b"PLTE" => palette = body,
             b"tRNS" => transparency = body,
             b"IDAT" => compressed.extend_from_slice(body),
-            b"sRGB" => declared.srgb = true,
+            // Only one of the two should be there. `actool` takes the first one.
+            b"sRGB" => declared.srgb = declared.profile.is_none(),
             b"iCCP" => declared.profile = Some(profile(body)),
             b"gAMA" => declared.gamma = numbers(body).next(),
             b"cHRM" => {
@@ -246,7 +248,7 @@ fn read(data: &[u8]) -> Result<(Png, Declared), String> {
     }
     let header = header.ok_or("the file has no header")?;
     declared.is_gray = matches!(header.color, 0 | 4);
-    declared.has_palette = header.color == 3;
+    declared.is_solid_palette = header.color == 3 && transparency.is_empty();
     let image = Png {
         width: header.width as u32,
         height: header.height as u32,
@@ -592,6 +594,8 @@ mod tests {
         assert_eq!(levels, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
+    const P3_CHROMATICITIES: [u32; 8] = [31270, 32900, 68000, 32000, 26500, 69000, 15000, 6000];
+
     /// The body of an `iCCP` chunk, stored rather than compressed.
     fn profile(profile: &[u8]) -> Vec<u8> {
         let mut body = b"ICC Profile\0\0\x78\x01\x01".to_vec();
@@ -661,11 +665,15 @@ mod tests {
         let png = file(header(1, 1, 8, 0, 0), &[(b"iCCP", &gray)], &[0, 128]);
         let (image, warning) = decode_as_srgb(&png).expect("decodes");
         assert_eq!((image.pixels, warning), (vec![[188, 188, 188, 255]], None));
-        // With a palette, `actool` has no picture for a wide screen.
-        let chunks: [(&[u8], &[u8]); 2] = [(b"iCCP", &p3), (b"PLTE", &[255, 0, 0])];
-        let png = file(header(1, 1, 8, 3, 0), &chunks, &[0, 0]);
-        let (image, warning) = decode_as_srgb(&png).expect("decodes");
-        assert_eq!((image.pixels, warning), (vec![[255, 0, 0, 255]], None));
+        // With a palette, `actool` has a picture for a wide screen only when it has transparency.
+        let chunks: [(&[u8], &[u8]); 3] =
+            [(b"iCCP", &p3), (b"PLTE", &[255, 0, 0]), (b"tRNS", &[255])];
+        for (count, is_wide) in [(2, false), (3, true)] {
+            let png = file(header(1, 1, 8, 3, 0), &chunks[..count], &[0, 0]);
+            let (image, warning) = decode_as_srgb(&png).expect("decodes");
+            let result = (image.pixels, warning.is_some());
+            assert_eq!(result, (vec![[255, 0, 0, 255]], is_wide));
+        }
     }
 
     #[test]
@@ -694,19 +702,17 @@ mod tests {
 
     #[test]
     fn a_profile_that_is_a_little_wider_than_srgb_has_no_wide_colours() {
-        let chromaticities = |red: [u32; 2]| {
-            let mut all = SRGB_CHROMATICITIES;
-            all[2..4].copy_from_slice(&red);
-            all.map(u32::to_be_bytes).concat()
-        };
         let gamma = 45455u32.to_be_bytes();
-        let warning = |red| {
-            let chunks: [(&[u8], &[u8]); 2] = [(b"gAMA", &gamma), (b"cHRM", &chromaticities(red))];
+        let warning = |chromaticities: [u32; 8]| {
+            let chromaticities = chromaticities.map(u32::to_be_bytes).concat();
+            let chunks: [(&[u8], &[u8]); 2] = [(b"gAMA", &gamma), (b"cHRM", &chromaticities)];
             let png = file(header(1, 1, 8, 2, 0), &chunks, &[0, 255, 0, 0]);
             decode_as_srgb(&png).expect("decodes").1
         };
-        assert_eq!(warning([65500, 33000]), None);
-        assert_eq!(warning([68000, 32000]).as_deref(), Some(WIDE_COLOURS));
+        let mut wider = SRGB_CHROMATICITIES;
+        wider[2] = 65500;
+        assert_eq!(warning(wider), None);
+        assert_eq!(warning(P3_CHROMATICITIES).as_deref(), Some(WIDE_COLOURS));
     }
 
     #[test]
@@ -721,8 +727,7 @@ mod tests {
         assert!(srgb(&[(b"gAMA", &45455u32.to_be_bytes())]));
         assert!(!srgb(&[(b"gAMA", &linear)]));
         // The chromaticities count only with a gamma.
-        let wide = [31270, 32900, 68000, 32000, 26500, 69000, 15000, 6000];
-        let wide = wide.map(u32::to_be_bytes).concat();
+        let wide = P3_CHROMATICITIES.map(u32::to_be_bytes).concat();
         assert!(srgb(&[(b"cHRM", &wide)]));
         assert!(!srgb(&[
             (b"gAMA", &45455u32.to_be_bytes()),
@@ -730,7 +735,8 @@ mod tests {
         ]));
         assert!(srgb(&[(b"gAMA", &linear), (b"sRGB", &[0])]));
         let p3 = profile(b"desc Display P3");
-        assert!(srgb(&[(b"iCCP", &p3), (b"sRGB", &[0])]));
+        assert!(srgb(&[(b"sRGB", &[0]), (b"iCCP", &p3)]));
+        assert!(!srgb(&[(b"iCCP", &p3), (b"sRGB", &[0])]));
         // A profile wins over a gamma.
         assert!(srgb(&[(b"iCCP", &profile(b"desc sRGB IEC61966-2.1"))]));
         assert!(!srgb(&[(b"iCCP", &p3), (b"gAMA", &45455u32.to_be_bytes())]));

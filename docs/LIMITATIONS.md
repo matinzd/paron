@@ -201,7 +201,7 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   the picture to sRGB as `actool` does, where such a colour becomes the nearest one, and prints a warning.
   `actool` also stores the picture a second time with 16 bits, for a screen that shows Display P3
   ([issue 341](https://github.com/matinzd/paron/issues/341)).
-* **A PNG with one of the video profiles ITU-709 and ITU-2020.** Its colours are up to 35 of 255 brighter than
+* **A PNG with one of the video profiles ITU-709 and ITU-2020.** Many colours are brighter than
   with `actool`, which reads the curve of these profiles in another way.
 * **A sticker pack that `actool` leaves out.** Without a picture of 1024×768 in its icon, which is
   for the App Store, the extension has no stickers with Xcode. Paron compiles them.

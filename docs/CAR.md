@@ -114,7 +114,7 @@ outside sRGB and the profile shows more than sRGB does, `actool` adds a second r
 the format `RGBW` (stored `WBGR`), colour space 4 and a frame with `0a 14`. Its pixels are half floats
 of extended sRGB, where a pure red of Display P3 is `1.093, -0.227, -0.150`. `paron` does not write this one
 ([issue 341](https://github.com/matinzd/paron/issues/341)), and prints a warning. `actool` has none for a PNG
-with a palette, and `paron` then prints no warning. For a colour at the edge of sRGB, or one that is
+with a palette and no `tRNS` chunk, and `paron` then prints no warning. For a colour at the edge of sRGB, or one that is
 almost transparent, the warning can be there without a second rendition, or the other way round.
 
 ## The rendition chunk, decoded
