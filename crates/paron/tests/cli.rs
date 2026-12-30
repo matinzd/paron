@@ -754,6 +754,14 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     let action = |title: &str, script: &str, target: &str| {
         let target = match target {
             "" => String::new(),
+            // Xcode 27.1 and later can leave out the name of the target.
+            "HelloiOS" => {
+                "<EnvironmentBuildable><BuildableReference BuildableIdentifier = \"primary\" \
+                           BlueprintIdentifier = \"6BFD88639D005F6C34CDE519\" \
+                           ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>\
+                           </EnvironmentBuildable>"
+                    .to_string()
+            }
             _ => format!(
                 "<EnvironmentBuildable>{}</EnvironmentBuildable>",
                 reference(target)

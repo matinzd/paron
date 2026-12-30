@@ -54,21 +54,51 @@ pub struct Script {
     pub is_script: bool,
 }
 
-/// A target that a script names. Both are empty when Xcode would not find it.
+/// A target that a script names. All is empty when Xcode would not find it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ScriptTarget {
     /// As in [`BuildEntry`].
     pub project: String,
-    pub name: String,
+    pub target: TargetReference,
+}
+
+/// How a scheme names a target. Xcode 27.1 and later can leave out the name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TargetReference {
+    /// The object of the target in the project (`BlueprintIdentifier`).
+    pub identifier: Option<String>,
+    /// `BlueprintName`. It can be an old one.
+    pub name: Option<String>,
+}
+
+impl TargetReference {
+    fn new(identifier: Option<String>, name: Option<String>) -> Option<Self> {
+        (identifier.is_some() || name.is_some()).then_some(Self { identifier, name })
+    }
+
+    /// The target in its project. As in Xcode, the identifier is stronger than the name.
+    pub fn find<'a>(&self, project: &'a PbxProject) -> Option<&'a PbxObject> {
+        // Also the ones of another build system, which `targets()` leaves out.
+        let listed = project.project()?.ids("targets");
+        let targets: Vec<_> = listed.iter().filter_map(|it| project.object(it)).collect();
+        let has_identifier = |it: &&&PbxObject| Some(&it.id) == self.identifier.as_ref();
+        let has_name = |it: &&&PbxObject| self.name.is_some() && it.string("name") == self.name;
+        let named = || targets.iter().find(has_name);
+        targets.iter().find(has_identifier).or_else(named).copied()
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        match (&self.identifier, &other.identifier) {
+            (Some(one), Some(other)) => one == other,
+            _ => self.name == other.name,
+        }
+    }
 }
 
 /// One `<BuildActionEntry>` of a scheme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildEntry {
-    /// The target's name as the entry refers to it (`BlueprintName`). It can be an old one.
-    pub target: String,
-    /// The object of the target in the project (`BlueprintIdentifier`).
-    pub identifier: Option<String>,
+    pub target: TargetReference,
     /// The project that has the target, from the folder of the project or workspace of the
     /// scheme.
     pub project: Option<String>,
@@ -166,7 +196,7 @@ pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
     let built: Vec<String> = schemes
         .flat_map(|it| it.build_entries)
         .filter(is_own)
-        .map(|it| it.target)
+        .filter_map(|it| it.target.find(project)?.string("name"))
         .collect();
     let is = |target: &PbxObject, kinds: &[&str]| {
         let kind = target.string("productType").unwrap_or_default();
@@ -194,7 +224,7 @@ pub fn sort(names: &mut Vec<String>) {
 ///
 /// A small reader is enough: schemes are well-formed XML written by one tool,
 /// and the parts that matter are `<BuildActionEntry>` elements with a
-/// `BlueprintName`, and the `<LaunchAction>`'s `buildConfiguration`.
+/// target, and the `<LaunchAction>`'s `buildConfiguration`.
 pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     // A commented-out `<BuildActionEntry>` is what Xcode leaves behind when a
     // target is disabled in a scheme. Reading it as a target asks for a build of
@@ -247,12 +277,14 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         // The target is named by the entry's <BuildableReference>.
         let body_end = entry.find("</BuildActionEntry>").unwrap_or(entry.len());
         let body = &entry[end..body_end];
-        let target = attribute(body, "BlueprintName");
+        let target = TargetReference::new(
+            attribute(body, "BlueprintIdentifier"),
+            attribute(body, "BlueprintName"),
+        );
 
         if let Some(target) = target {
             scheme.build_entries.push(BuildEntry {
                 target,
-                identifier: attribute(body, "BlueprintIdentifier"),
                 project: attribute(body, "ReferencedContainer")
                     .and_then(|it| it.strip_prefix("container:").map(str::to_string)),
                 build_for_running: is_built_for("buildForRunning"),
@@ -270,13 +302,8 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         let Some(app) = root.as_ref().and_then(|it| what_runs(it.child(action)?)) else {
             continue;
         };
-        let is_app = |it: &&mut BuildEntry| {
-            let is_same = match (&it.identifier, &app.identifier) {
-                (Some(one), Some(other)) => one == other,
-                _ => it.target == app.target,
-            };
-            is_same && it.project == app.project
-        };
+        let is_app =
+            |it: &&mut BuildEntry| it.target.is_same(&app.target) && it.project == app.project;
         match scheme.build_entries.iter_mut().find(is_app) {
             Some(entry) => entry.build_for_running |= is_launch,
             None => scheme.build_entries.push(BuildEntry {
@@ -300,8 +327,7 @@ fn what_runs(action: &Element) -> Option<BuildEntry> {
     let text = |name| reference.attribute(name).map(str::to_string);
     let project = reference.attribute("ReferencedContainer");
     Some(BuildEntry {
-        target: text("BlueprintName")?,
-        identifier: text("BlueprintIdentifier"),
+        target: TargetReference::new(text("BlueprintIdentifier"), text("BlueprintName"))?,
         project: project.and_then(|it| it.strip_prefix("container:").map(str::to_string)),
         build_for_running: true,
         build_for_archiving: true,
@@ -344,9 +370,10 @@ fn target_of(element: &Element) -> Option<ScriptTarget> {
     let is_primary = |it: &&Element| it.attribute("BuildableIdentifier") == Some("primary");
     let reference = references.find(is_primary)?;
     let project = reference.attribute("ReferencedContainer")?;
+    let text = |name| reference.attribute(name).map(str::to_string);
     Some(ScriptTarget {
         project: project.strip_prefix("container:")?.to_string(),
-        name: reference.attribute("BlueprintName")?.to_string(),
+        target: TargetReference::new(text("BlueprintIdentifier"), text("BlueprintName"))?,
     })
 }
 
@@ -473,11 +500,14 @@ mod tests {
         let scheme = parse(SAMPLE, "App").expect("parses");
         assert_eq!(scheme.name, "App");
         assert_eq!(scheme.build_entries.len(), 2);
-        assert_eq!(scheme.build_entries[0].target, "App");
+        assert_eq!(scheme.build_entries[0].target.name.as_deref(), Some("App"));
         assert!(scheme.build_entries[0].build_for_running);
         let project = scheme.build_entries[0].project.as_deref();
         assert_eq!(project, Some("App.xcodeproj"));
-        assert_eq!(scheme.build_entries[1].target, "Helper");
+        assert_eq!(
+            scheme.build_entries[1].target.name.as_deref(),
+            Some("Helper")
+        );
         assert!(!scheme.build_entries[1].build_for_running);
         assert!(scheme.build_entries[1].build_for_archiving);
         let text = SAMPLE.replacen("buildForArchiving=\"YES\"", "buildForArchiving=\"NO\"", 1);
@@ -535,7 +565,10 @@ mod tests {
         };
         let app = ScriptTarget {
             project: "App.xcodeproj".to_string(),
-            name: "App".to_string(),
+            target: TargetReference {
+                identifier: None,
+                name: Some("App".to_string()),
+            },
         };
         let expected = Scripts {
             before: vec![Script {
@@ -586,7 +619,7 @@ mod tests {
                 &format!("BlueprintName=\"{name}\""),
             );
             let scheme = parse(&text, "App").expect("parses");
-            assert_eq!(scheme.build_entries[0].target, name);
+            assert_eq!(scheme.build_entries[0].target.name, Some(name));
         }
     }
 
@@ -651,6 +684,22 @@ mod tests {
                 assert_eq!(names_with_targets(path, &project), expected);
             }
         }
+        // The identifier is of the target, and the name is an old one or is not there.
+        for (reference, expected) in [
+            ("BlueprintIdentifier = \"T\"", &["Other"][..]),
+            (
+                "BlueprintIdentifier = \"T\" BlueprintName = \"Before\"",
+                &["Other"],
+            ),
+            ("BlueprintIdentifier = \"Gone\"", &["Helper", "Other"]),
+        ] {
+            let text = format!(
+                "<Scheme><BuildActionEntry><BuildableReference {reference} \
+                 ReferencedContainer = \"container:App.xcodeproj\"/></BuildActionEntry></Scheme>"
+            );
+            std::fs::write(shared.join("Other.xcscheme"), text).unwrap();
+            assert_eq!(names_with_targets(&folder, &project), expected);
+        }
         std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
     }
 
@@ -700,7 +749,7 @@ mod coverage {
         let targets: Vec<&str> = scheme
             .build_entries
             .iter()
-            .map(|entry| entry.target.as_str())
+            .filter_map(|entry| entry.target.name.as_deref())
             .collect();
         assert!(
             !targets.iter().any(|target| target.contains("Commented")),
@@ -715,7 +764,7 @@ mod coverage {
             scheme
                 .build_entries
                 .iter()
-                .any(|entry| entry.target == "A & B"),
+                .any(|entry| entry.target.name.as_deref() == Some("A & B")),
             "entity not decoded: {:?}",
             scheme.build_entries
         );
@@ -728,7 +777,7 @@ mod coverage {
         let helper = scheme
             .build_entries
             .iter()
-            .find(|entry| entry.target == "Helper")
+            .find(|entry| entry.target.name.as_deref() == Some("Helper"))
             .expect("Helper");
         assert!(
             !helper.build_for_running,
@@ -737,7 +786,7 @@ mod coverage {
         let main = scheme
             .build_entries
             .iter()
-            .find(|entry| entry.target == "A & B")
+            .find(|entry| entry.target.name.as_deref() == Some("A & B"))
             .expect("main");
         assert!(main.build_for_running);
     }
@@ -786,7 +835,8 @@ mod coverage {
             let scheme = parse(&format!("<Scheme>{text}</Scheme>"), "App").expect("parses");
             let names = |wanted: fn(&BuildEntry) -> bool| {
                 let entries = scheme.build_entries.iter().filter(|it| wanted(it));
-                entries.map(|it| it.target.as_str()).collect::<Vec<_>>()
+                let names = entries.map(|it| it.target.name.as_deref().unwrap_or_default());
+                names.collect::<Vec<_>>()
             };
             assert_eq!(names(|it| it.build_for_running), build, "build of {text}");
             assert_eq!(
