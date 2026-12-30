@@ -357,6 +357,47 @@ fn a_path_through_a_symbolic_link_goes_back_to_the_folder_of_the_link() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Measured with Xcode 27.2: the folder of a project is the real one, also when the link is the project.
+#[test]
+fn a_project_behind_a_symbolic_link_starts_from_its_real_folder() {
+    let folder = temporary("behind_link");
+    std::fs::create_dir_all(folder.join("Elsewhere/Package")).unwrap();
+    std::fs::create_dir_all(folder.join("Links")).unwrap();
+    let project = project(
+        &folder.join("Elsewhere/Package"),
+        &[("Main.storyboard", STORYBOARD)],
+        "",
+    );
+    change(
+        &project,
+        &[(
+            "path = \"Main.storyboard\"",
+            "path = \"../Main.storyboard\"",
+        )],
+    );
+    let name = project.file_name().unwrap();
+    std::fs::rename(
+        folder.join("Elsewhere/Package/Main.storyboard"),
+        folder.join("Elsewhere/Main.storyboard"),
+    )
+    .unwrap();
+    let link = |to: &Path, at: PathBuf| std::os::unix::fs::symlink(to, at).unwrap();
+    link(&folder.join("Elsewhere/Package"), folder.join("Link"));
+    link(&project, folder.join("Links").join(name));
+    // The files of this name beside the links are empty.
+    std::fs::write(folder.join("Main.storyboard"), "").unwrap();
+    for path in [
+        project.clone(),
+        folder.join("Link").join(name),
+        folder.join("Links").join(name),
+    ] {
+        let (_, report, _) = check(&["-project", path.to_str().unwrap(), "-target", "App"]);
+        let stops = items(&report, STOPS);
+        assert_eq!(stops.len(), 3, "{}: {report}", path.display());
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// Change the project file.
 fn change(project: &Path, changes: &[(&str, &str)]) {
     let file = project.join("project.pbxproj");

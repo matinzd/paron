@@ -1897,6 +1897,7 @@ mod tests {
         let target = described["targets"][0].to_string();
         assert!(target.contains("/Main.storyboard\""), "{target}");
         assert!(!target.contains("Main.storyboardc"), "{target}");
+        let below = std::fs::canonicalize(below).unwrap();
         assert_eq!(described["projectDirectory"], json!(below));
     }
 
@@ -2352,7 +2353,8 @@ mod tests {
         };
         assert_eq!(files(0), ["Assets.xcassets", "View.nib"]);
         assert_eq!(files(1), ["Assets.xcassets", "View.xib"]);
-        let compiled = ["Assets.car", "View.nib"].map(|it| project.with_file_name("App").join(it));
+        let app = std::fs::canonicalize(project.with_file_name("App")).unwrap();
+        let compiled = ["Assets.car", "View.nib"].map(|it| app.join(it));
         assert_eq!(description.compiled, compiled.into());
     }
 

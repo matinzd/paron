@@ -501,21 +501,6 @@ fn project_path(value: &str) -> PathBuf {
     path
 }
 
-/// The directory a project's relative paths are resolved against: the
-/// `.xcodeproj`'s parent, or the document's parent for a loose file.
-fn base_dir_for(project: &Path) -> PathBuf {
-    let parent = project.parent().unwrap_or(Path::new("."));
-    let folder = match parent.extension().and_then(|e| e.to_str()) {
-        Some("xcodeproj") => parent.parent().unwrap_or(Path::new(".")),
-        _ => parent,
-    };
-    // The parent of `App.xcodeproj` has no name.
-    match folder.as_os_str().is_empty() {
-        true => PathBuf::from("."),
-        false => folder.to_path_buf(),
-    }
-}
-
 /// Whether the action builds an entry of a scheme.
 fn is_for_action(invocation: &Invocation, entry: &crate::scheme::BuildEntry) -> bool {
     match invocation.action {
@@ -816,7 +801,7 @@ fn settings_of_target(
         temporary_dir: Some(temporary),
         is_for_scheme,
         ..Scope::new(
-            &absolute(&project.directory(&base_dir_for(&invocation.project)))?,
+            &absolute(&project.directory(&crate::xcproj::base_dir(&invocation.project)))?,
             &folders.products.join(folder),
             sdk,
             found.as_ref(),
@@ -1041,7 +1026,7 @@ fn settings_of_build(
     targets: &[(PathBuf, String)],
 ) -> Result<Option<ResolvedSettings>, Failure> {
     let scope = Scope {
-        project_dir: project.directory(&base_dir_for(&invocation.project)),
+        project_dir: project.directory(&crate::xcproj::base_dir(&invocation.project)),
         overrides: invocation.settings.clone(),
         ..Scope::default()
     };

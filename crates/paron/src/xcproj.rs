@@ -56,12 +56,21 @@ pub fn document(path: &Path) -> PathBuf {
 
 /// The directory that holds the `.xcodeproj` a document is in, as an absolute
 /// path. The project's own paths are relative to it.
+///
+/// This is the real folder, as in Xcode 27.2, when a symbolic link leads to the project.
 pub fn base_dir(document: &Path) -> PathBuf {
-    let document = std::path::absolute(document).unwrap_or_else(|_| document.to_path_buf());
-    document
-        .ancestors()
-        .nth(2)
-        .map_or_else(|| PathBuf::from("/"), Path::to_path_buf)
+    let folder = document.parent().unwrap_or(Path::new(""));
+    let folder = match folder.as_os_str().is_empty() {
+        true => Path::new("."),
+        false => folder,
+    };
+    let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    match folder.extension().is_some_and(|it| it == "xcodeproj") {
+        true => folder
+            .parent()
+            .map_or(PathBuf::from("."), Path::to_path_buf),
+        false => folder,
+    }
 }
 
 /// The name of the `.xcodeproj` that a document is in.
