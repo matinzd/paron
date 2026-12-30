@@ -29,8 +29,9 @@ static float larger(float x, float y) { return isnan(x) || x < y ? y : x; }
         real power = logb(larger(fabs(c), fabs(d)));                                               \
         if (isfinite(power)) {                                                                     \
             scale = (int)power;                                                                    \
-            c = scalbn(c, -scale);                                                                 \
-            d = scalbn(d, -scale);                                                                 \
+            /* The one of the system changes the bits of a signalling NaN. */                       \
+            c = isnan(c) ? c : scalbn(c, -scale);                                                  \
+            d = isnan(d) ? d : scalbn(d, -scale);                                                  \
         }                                                                                          \
         real divisor = c * c + d * d;                                                              \
         real x = scalbn((a * c + b * d) / divisor, -scale);                                        \
