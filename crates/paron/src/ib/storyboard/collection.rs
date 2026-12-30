@@ -307,6 +307,12 @@ pub(super) fn list_contents(graph: &mut Graph, cell: &Element) -> Result<(), Str
         let others = own.iter().copied().filter(|object| *object != content);
         contents.splice(guides..guides, others);
         *own = contents;
+        // `ibtool` has the changes of the content view as changes of the cell.
+        let cell = graph.ids[id_of(cell)?];
+        graph.listed_instead.insert(content, cell);
+        if let Some(changes) = graph.changes.remove(&content) {
+            graph.changes.entry(cell).or_default().extend(changes);
+        }
     }
     Ok(())
 }
@@ -351,7 +357,6 @@ fn name_content_view(cell: &mut Element) -> Result<(), String> {
     let is_old = |child: &Element| child.name == "view" && child.is_for("contentView");
     let is_layout =
         |part: &Element| ["constraints", "viewLayoutGuide"].contains(&part.name.as_str());
-    let has_masks = variation::has_masks(cell);
     let (mut moved, mut kept): (Vec<Element>, Vec<Element>) = std::mem::take(&mut cell.children)
         .into_iter()
         .partition(is_layout);
@@ -367,13 +372,6 @@ fn name_content_view(cell: &mut Element) -> Result<(), String> {
     if own.is_some() && (!moved.is_empty() || content.children.iter().any(holds)) {
         return Err(format!(
             "the content view of the cell {id} is a <view> with an identifier, which is not supported"
-        ));
-    }
-    // `ibtool` has the changes of the content view as changes of the cell.
-    if has_masks {
-        return Err(format!(
-            "the cell {id} has other views or constraints for a size class, which is not \
-             supported yet for a cell with a <view> as its content view"
         ));
     }
     let name = own.unwrap_or_else(|| format!("{id}-contentView"));
@@ -396,6 +394,10 @@ fn name_content_view(cell: &mut Element) -> Result<(), String> {
         .children
         .retain(|child| used.contains(&child.name.as_str()));
     content.children.append(&mut moved);
+    let variations = kept.iter_mut().filter(|child| child.name == "variation");
+    let masks: Vec<Element> = variations.filter_map(variation::take_masks).collect();
+    let content = kept.iter_mut().find(|child| is_old(child));
+    content.expect("found above").children.extend(masks);
     cell.children = kept;
     Ok(())
 }

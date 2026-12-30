@@ -32,21 +32,22 @@ static NSString *Describe(UIColor *colour) {
 @class CollectionSource;
 static void FillCollections(UIView *view, CollectionSource *source);
 
-// Asks a collection view for one of each cell, header and footer of Collections.storyboard.
+// Asks a collection view for one of each cell, and for the header and footer of
+// Collections.storyboard.
 @interface CollectionSource : NSObject <UICollectionViewDataSource>
+@property (nonatomic) NSArray<NSString *> *cells;
 @end
 
 @implementation CollectionSource
 
 - (NSInteger)collectionView:(UICollectionView *)view numberOfItemsInSection:(NSInteger)section {
-    return 2;
+    return self.cells.count;
 }
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)view
                   cellForItemAtIndexPath:(NSIndexPath *)path {
-    NSString *identifier = path.item == 0 ? @"Old" : @"New";
     UICollectionViewCell *cell =
-        [view dequeueReusableCellWithReuseIdentifier:identifier forIndexPath:path];
+        [view dequeueReusableCellWithReuseIdentifier:self.cells[path.item] forIndexPath:path];
     FillCollections(cell.contentView, self);
     return cell;
 }
@@ -1004,6 +1005,11 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             printf("error: %s has no scene with an identifier\n", name.UTF8String);
             exit(1);
         }
+        BOOL isVaried = [name isEqualToString:@"VariedCells"];
+        source.cells = isVaried ? @[
+            @"Constraints", @"Views", @"Settings", @"Frames", @"Nested", @"Left", @"Mode"
+        ]
+                                : @[ @"Old", @"New" ];
         UIStoryboard *storyboard = [UIStoryboard storyboardWithName:name bundle:nil];
         for (NSString *identifier in [scenes.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
             UIViewController *controller =
@@ -1057,7 +1063,7 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             if ([controller isKindOfClass:SampleOwner.class]) {
                 PrintObjects((SampleOwner *)controller, controller.view);
             }
-            if ([name isEqualToString:@"SizeClasses"]) {
+            if ([name isEqualToString:@"SizeClasses"] || isVaried) {
                 self.window.rootViewController = nil;
                 PrintSizeClasses(self.window, controller, identifier.UTF8String);
             }
