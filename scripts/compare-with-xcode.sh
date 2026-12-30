@@ -1,7 +1,10 @@
 #!/bin/sh
 # Build the example apps with Paron and with Xcode, open both in a simulator, and compare them.
 #
-#   scripts/compare-with-xcode.sh <folder for the results>
+#   scripts/compare-with-xcode.sh <folder for the results> [real-apps/<name>...]
+#
+# With names, it takes these apps of others from the folder real-apps in place of the examples. It
+# downloads their sources and runs their scripts.
 #
 # Paron builds as on Linux: with its own Swift Build, whose folder is in PARON_SWIFT_BUILD, and with
 # LLVM on the PATH. Only the Swift compiler and the macros are the ones of Xcode.
@@ -14,8 +17,9 @@
 set -eu
 
 : "${PARON_SWIFT_BUILD:?the folder with the Swift Build of Paron}"
-mkdir -p "${1:?usage: scripts/compare-with-xcode.sh <folder for the results>}"
+mkdir -p "${1:?usage: scripts/compare-with-xcode.sh <folder for the results> [real-apps/<name>...]}"
 out=$(cd "$1" && pwd)
+shift
 cd "$(dirname "$0")/.."
 
 # Each example in fixtures. One with a workspace is built by its scheme, which is after a colon when
@@ -42,6 +46,8 @@ SwiftBuild/Binaries
 SwiftBuild/Packages
 SwiftBuild/TwoProjects
 "
+some=
+[ $# = 0 ] || { apps=$*; some=--some; }
 
 cargo build --release -p paron -p inventory
 
@@ -93,4 +99,4 @@ for name in $names; do
 done
 
 # shellcheck disable=SC2086 # One argument for each app.
-target/release/inventory compare "$out" $names
+target/release/inventory compare $some "$out" $names

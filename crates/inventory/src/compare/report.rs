@@ -25,7 +25,7 @@ pub fn html(apps: &[App], checked: &Checked) -> String {
         "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width\">\n\
          <title>Paron and Xcode</title>\n<style>{STYLE}</style>\n\
-         <h1>The example apps, built with Paron and with Xcode</h1>\n"
+         <h1>Apps built with Paron and with Xcode</h1>\n"
     );
     if !checked.gone.is_empty() {
         page += "<h2 class=\"new\">Known differences that are gone</h2>\n<ul>\n";

@@ -650,7 +650,7 @@ with `paron` and with Xcode. It opens both in a simulator and compares them:
 * the files, and the values in the property lists and texts;
 * the objects and values of the nibs, and the images, colours and icons of a catalogue;
 * what a program loads, exports and needs, and its entitlements;
-* the signature, and each pixel of the first screen.
+* the signature, and each pixel of the first screen below the clock.
 
 ```sh
 . scripts/tools-of-linux.sh
@@ -667,3 +667,13 @@ GitHub does this and runs all tests on a Mac when a pull request changes the cod
 on Linux, with its own engine and tools and the linker of LLVM. Three things are only on Linux, so
 this does not test them: the Swift compiler for Linux, the macros that `paron` adds to it, and a disk
 where the case of the letters counts.
+
+Three apps of others are compared in the same way ([workflow](../.github/workflows/real-apps.yml)): Bark,
+Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-apps) says for each where its
+sources are and what to do before a build. The first two have a fixed commit. The new app is made each
+time, so its libraries can change. This downloads the sources and runs the scripts
+of the project, so on your own Mac do it only for an app that you trust:
+
+```sh
+scripts/compare-with-xcode.sh target/compare real-apps/Bark
+```

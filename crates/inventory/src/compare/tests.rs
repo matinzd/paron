@@ -43,7 +43,7 @@ fn a_star_stands_for_any_text() {
 fn only_a_new_difference_and_a_gone_one_are_errors() {
     let known = Known::read("One\t*.plist\tonly Xcode: *\tLinux has none.\n").unwrap();
     let expected = app("One", &[("Info.plist", "only Xcode: DTXcode = 1")]);
-    assert!(known.check(&[expected]).is_as_expected());
+    assert!(known.check(&[expected], Some(&[])).is_as_expected());
 
     let apps = [
         app(
@@ -53,7 +53,7 @@ fn only_a_new_difference_and_a_gone_one_are_errors() {
         // The rule is for another app.
         app("Two", &[("Info.plist", "only Xcode: DTXcode = 1")]),
     ];
-    let checked = known.check(&apps);
+    let checked = known.check(&apps, Some(&[]));
     assert!(!checked.is_as_expected() && checked.gone.is_empty());
     let new: Vec<_> = checked.apps.iter().map(|app| app.new.len()).collect();
     assert_eq!(new, [1, 1]);
@@ -65,10 +65,27 @@ fn only_a_new_difference_and_a_gone_one_are_errors() {
     assert!(report::html(&apps, &checked).contains("Linux has none."));
 
     let apps = [app("One", &[])];
-    let checked = known.check(&apps);
+    let checked = known.check(&apps, Some(&[]));
     assert!(!checked.is_as_expected());
     let text = report::markdown(&apps, &checked);
     assert!(text.contains("One *.plist: only Xcode: *"), "{text}");
+}
+
+#[test]
+fn a_rule_is_not_gone_when_its_app_was_not_compared() {
+    let known = Known::read("One\ta\tb\tA reason.\n*\tc\td\tA reason.\n").unwrap();
+    let gone = |name, others: Option<&[String]>| {
+        let apps = [app(name, &[])];
+        let lines = known.check(&apps, others).gone.into_iter();
+        lines.map(known::Rule::line).collect::<Vec<_>>()
+    };
+    let others = ["One".to_string()];
+    assert_eq!(gone("One", Some(&[])), ["One a: b", "* c: d"]);
+    assert_eq!(gone("One", None), ["One a: b"]);
+    assert_eq!(gone("Two", Some(&others)), ["* c: d"]);
+    assert!(gone("Two", None).is_empty());
+    // An app that nobody compares any more, or a wrong name.
+    assert_eq!(gone("Two", Some(&[])), ["One a: b", "* c: d"]);
 }
 
 #[test]
@@ -201,6 +218,12 @@ fn an_image_that_is_not_there_is_a_difference() {
             "Image b 2x: Xcode (PixelWidth 3), Paron (PixelWidth 4)"
         ]
     );
+    // Only what differs.
+    let facts = |text: &str| Facts::from([("Image a".to_string(), text.to_string())]);
+    assert_eq!(
+        compare_facts(&facts(" (A 1, B 2, C 3)"), &facts(" (A 1, B 4)")),
+        ["Image a: Xcode (B 2, C 3), Paron (B 4)"]
+    );
 }
 
 #[test]
@@ -245,14 +268,21 @@ fn one_other_pixel_is_a_difference() {
         srgb: true,
     };
     let compare = |ours: &[u8]| compare_screens(&screen(&[1, 2]), &screen(ours));
+    for part in 0..3 {
+        let mut ours = screen(&[1, 2]);
+        ours.pixels[1][part] += 3;
+        let text = compare_screens(&screen(&[1, 2]), &ours).unwrap();
+        assert!(text.starts_with("1 of 2 pixels"), "{text}");
+    }
     assert_eq!(compare(&[1, 2]), None);
-    let text = compare(&[1, 3]).unwrap();
+    assert_eq!(compare(&[3, 0]), None);
+    let text = compare(&[1, 5]).unwrap();
     assert!(text.starts_with("1 of 2 pixels"), "{text}");
     assert!(compare(&[1, 2, 3]).unwrap().contains("size"));
 }
 
 #[test]
-fn a_screen_with_only_the_clock_is_empty() {
+fn the_bar_with_the_clock_is_not_a_part_of_the_app() {
     let screen = |rows: [u8; 28]| Png {
         width: 1,
         height: 28,
@@ -263,6 +293,12 @@ fn a_screen_with_only_the_clock_is_empty() {
     let mut rows = [0; 28];
     (rows[0], rows[27]) = (1, 2);
     assert!(is_empty(&screen(rows)));
+    let mut other = rows;
+    other[1] = 9;
+    assert_eq!(compare_screens(&screen(rows), &screen(other)), None);
+    other[2] = 9;
+    let text = compare_screens(&screen(rows), &screen(other)).unwrap();
+    assert!(text.starts_with("1 of 28 pixels"), "{text}");
     // A text directly below the clock, and one directly above the line at the bottom.
     for row in [2, 26] {
         let mut rows = rows;

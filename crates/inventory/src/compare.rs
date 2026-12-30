@@ -35,14 +35,17 @@ struct App {
 }
 
 /// Compare the apps in `folder`, and write `report.html` and `summary.md` there. An error when there
-/// is a difference that nobody knew, or when a known one is gone.
-pub fn run(folder: &Path, names: &[&str]) -> Result<(), String> {
+/// is a difference that nobody knew, or when a known one is gone. When only some of the apps are
+/// here, a rule for all apps can be needed by another one.
+pub fn run(folder: &Path, names: &[&str], has_all_examples: bool) -> Result<(), String> {
     let known = Known::read(include_str!("../known-differences.tsv"))?;
     let apps: Vec<App> = names
         .iter()
         .map(|name| compare(&folder.join(name), name))
         .collect::<Result<_, _>>()?;
-    let checked = known.check(&apps);
+    // The apps of others, which are compared by themselves.
+    let others = files_of_apps()?;
+    let checked = known.check(&apps, has_all_examples.then_some(&others));
     let summary = report::markdown(&apps, &checked);
     print!("{summary}");
     let page = report::html(&apps, &checked);
@@ -55,6 +58,22 @@ pub fn run(folder: &Path, names: &[&str]) -> Result<(), String> {
     } else {
         Err("the apps are not as expected".to_string())
     }
+}
+
+/// The names of the files in the folder `real-apps`.
+fn files_of_apps() -> Result<Vec<String>, String> {
+    let folder = Path::new("real-apps");
+    let failed = |error| format!("{}: {error}", folder.display());
+    let files = std::fs::read_dir(folder).map_err(failed)?;
+    let names = files.map(|file| {
+        let path = file.map_err(failed)?.path();
+        Ok(path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned())
+    });
+    names.collect()
 }
 
 fn compare(folder: &Path, name: &str) -> Result<App, String> {
@@ -95,8 +114,13 @@ pub fn shows(picture: &Path) -> Result<(), String> {
 /// can have a text directly below the bar.
 fn is_empty(screen: &Png) -> bool {
     let all = screen.pixels.len();
-    let app = &screen.pixels[all / 14..all - all / 25];
+    let app = &screen.pixels[bar(screen)..all - all / 25];
     app.iter().all(|pixel| *pixel == app[0])
+}
+
+/// How many pixels the bar with the clock has.
+fn bar(screen: &Png) -> usize {
+    screen.pixels.len() / 14
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -223,15 +247,30 @@ fn compare_facts(theirs: &Facts, ours: &Facts) -> Vec<String> {
         all.extend(match (theirs.get(name), ours.get(name)) {
             (Some(one), None) => Some(format!("only Xcode: {name}{one}")),
             (None, Some(two)) => Some(format!("only Paron: {name}{two}")),
-            (one, two) if one == two => None,
-            (one, two) => Some(format!(
-                "{name}: Xcode{}, Paron{}",
-                one.map_or("", String::as_str),
-                two.map_or("", String::as_str)
-            )),
+            (Some(one), Some(two)) if one != two => {
+                let (one, two) = without_common(one, two);
+                Some(format!("{name}: Xcode{one}, Paron{two}"))
+            }
+            _ => None,
         });
     }
     all
+}
+
+/// Two values without the parts that both have. An entry of a catalogue has many, in brackets.
+fn without_common(one: &str, two: &str) -> (String, String) {
+    let parts = |text: &str| -> Option<Vec<String>> {
+        let list = text.strip_prefix(" (")?.strip_suffix(')')?;
+        Some(list.split(", ").map(str::to_string).collect())
+    };
+    let (Some(ones), Some(twos)) = (parts(one), parts(two)) else {
+        return (one.to_string(), two.to_string());
+    };
+    let rest = |all: &[String], others: &[String]| {
+        let rest = all.iter().filter(|it| !others.contains(it));
+        format!(" ({})", rest.cloned().collect::<Vec<_>>().join(", "))
+    };
+    (rest(&ones, &twos), rest(&twos, &ones))
 }
 
 /// The values of a property list, each with the keys that lead to it. The order of the keys has no
@@ -501,14 +540,20 @@ fn property_lists(data: &[u8]) -> Vec<Plist> {
     all
 }
 
-/// `None` when each pixel of two screens is the same.
+/// `None` when two screens look the same, without the bar with the clock. The system draws that, and
+/// the simulator sometimes draws a black area around the camera too.
 fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
+    /// Nobody sees such a step. The panels of glass in Bark have some.
+    const NOISE: u8 = 2;
     if (theirs.width, theirs.height) != (ours.width, ours.height) {
         return Some("the screens have another size".to_string());
     }
-    let pairs = theirs.pixels.iter().zip(&ours.pixels);
-    let count = pairs.filter(|(one, two)| one != two).count();
+    let is_different = |(one, two): &(&[u8; 4], &[u8; 4])| {
+        std::iter::zip(*one, *two).any(|(a, b)| a.abs_diff(*b) > NOISE)
+    };
     let all = ours.pixels.len();
+    let pairs = theirs.pixels.iter().zip(&ours.pixels).skip(bar(ours));
+    let count = pairs.filter(is_different).count();
     (count > 0).then(|| format!("{count} of {all} pixels of the screen are different"))
 }
 

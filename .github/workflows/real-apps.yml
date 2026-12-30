@@ -1,0 +1,58 @@
+name: Real apps
+
+# On a Mac: builds a few apps of others with Paron and with Xcode, and compares them as xcode.yml does
+# with the examples. It downloads their sources and runs their scripts, so it has no secret, and it
+# runs only by hand and when a pull request changes the list.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [real-apps/**, .github/workflows/real-apps.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  # CocoaPods sends no statistics.
+  COCOAPODS_DISABLE_STATS: 1
+  LANG: en_US.UTF-8
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Bark, Thunderbird, Fresh]
+    name: ${{ matrix.app }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: target/lib/paron/swift-build
+          key: swift-build-macos-${{ hashFiles('docker/swift-build/**', 'scripts/build-swift-build.sh') }}
+          fail-on-cache-miss: true
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
+          # The scripts of the apps run before the end of the job, and can change what it would save.
+          save: false
+      - name: Build the app with both and compare it
+        run: . scripts/tools-of-linux.sh && scripts/compare-with-xcode.sh target/compare real-apps/${{ matrix.app }}
+      - if: always() && hashFiles('target/compare/summary.md') != ''
+        run: cat target/compare/summary.md >> "$GITHUB_STEP_SUMMARY"
+      # Without an archive, the name of the file is the one of the artifact.
+      - if: always() && hashFiles('target/compare/report.html') != ''
+        run: mv target/compare/report.html target/compare/${{ matrix.app }}.html
+      - if: always() && hashFiles(format('target/compare/{0}.html', matrix.app)) != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: target/compare/${{ matrix.app }}.html
+          archive: false
