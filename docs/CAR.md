@@ -114,7 +114,7 @@ prologue included. For a 4×4 image `actool` emits:
 |---|---|---|
 | `0x00` | `ISTC` | tag |
 | `0x04` | `1` | version |
-| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon. Added to it: `4` for pixels that were drawn from a vector, `64` for a symbol that the system turns around for the other direction, `256` for an image that also has a vector the system may draw |
+| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon. Added to it: `4` for pixels that were drawn from a vector, `64` for an image or a symbol that the system turns around for the other direction, `256` for an image that also has a vector the system may draw |
 | `0x0c` | `4` | width |
 | `0x10` | `4` | height |
 | `0x14` | `100` | scale, in hundredths: `200` for 2x |
@@ -293,9 +293,19 @@ After the records `1004` and `1006`, the table has two more:
 key has their index in attribute `9`. When it cannot make a Regular-M, there are none, and that is
 the form that `paron` always writes. The system then draws each size itself.
 
-A symbol with `language-direction` has the direction in its key. When a set has only one of the two, the
-system turns the symbol around for the other one, which is the flag `64`. Beside a symbol without a
-direction, the direction of another one does not count.
+### A direction of the language
+
+An image or a symbol with `language-direction` has the direction in its key. When all the entries of a set
+have the same one, the system turns the drawing around for the other direction, which is the flag `64` in
+each rendition, also in the one with the file of a vector. When one entry has no direction, the directions of
+the whole set do not count. This can be an entry without a file, or one for a watch or a Mac. An entry for a
+television or the Vision Pro, and one with `unassigned`, decide nothing. Two images can then be for the same
+case, and `actool` takes one of them by chance. `paron` takes the one without a direction, if it has a file.
+Two symbols with different directions stop the build then, in both. For a colour, the direction never counts.
+
+In a sprite atlas, the images for both directions are in the same picture, whose key has no direction. Its
+list of images has the keys with their directions, after the part, and it is in the order of the direction
+and then of the identifier.
 
 ## Rewriting an archive
 

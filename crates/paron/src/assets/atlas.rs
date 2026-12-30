@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::assets::car_writer::{self, Part, Variant};
+use crate::assets::car_writer::{self, Direction, Part, Variant};
 use crate::assets::rendition::{self, Picture, Place};
 use vector::Bitmap;
 
@@ -33,14 +33,18 @@ pub fn compile(
     identifiers: &BTreeMap<&str, u16>,
 ) -> Vec<(String, Variant, Vec<u8>)> {
     let mut out = Vec::new();
-    // An atlas for each scale, device and look.
+    // An atlas for each scale, device and look. The directions of the language share one.
     let mut groups: BTreeMap<Variant, Vec<&Sprite>> = BTreeMap::new();
     for sprite in sprites {
-        groups.entry(sprite.variant).or_default().push(sprite);
+        let group = Variant {
+            direction: Direction::Any,
+            ..sprite.variant
+        };
+        groups.entry(group).or_default().push(sprite);
     }
     for (variant, mut sprites) in groups {
         // `actool` lists them in this order too.
-        sprites.sort_by_key(|sprite| identifiers[sprite.name.as_str()]);
+        sprites.sort_by_key(|sprite| (sprite.variant.direction, identifiers[sprite.name.as_str()]));
         for (page, (bitmap, places)) in (0..).zip(draw(&sprites)) {
             let atlas = Variant {
                 part: Part::Atlas,
@@ -53,10 +57,10 @@ pub fn compile(
                 let sprite = sprites[index];
                 keys.push(car_writer::reference(
                     identifiers[sprite.name.as_str()],
-                    variant,
+                    sprite.variant,
                 ));
                 let chunk = rendition::sprite(&sprite.picture, place, &link);
-                out.push((sprite.name.clone(), variant, chunk));
+                out.push((sprite.name.clone(), sprite.variant, chunk));
             }
             let chunk = rendition::atlas(&bitmap, variant.scale.into(), &keys);
             out.push((name.to_string(), atlas, chunk));
