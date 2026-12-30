@@ -187,7 +187,8 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   left out, with a warning.
 * **A symbol for one language** (`locale`).
 * **A launch image that is a JPEG, a HEIC or a PDF file** is left out, with a warning. `actool` turns it
-  into a PNG.
+  into a PNG. The same for a TIFF, GIF, BMP, JPEG 2000 or Photoshop file with the name of a PNG, which
+  `actool` copies.
 * **Slicing and alignment insets**, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**

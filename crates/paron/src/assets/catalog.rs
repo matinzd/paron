@@ -1624,9 +1624,12 @@ fn large<'a, 'b>(entries: &'a [Entry<'b>]) -> Option<&'a Entry<'b>> {
 pub(super) fn pixels(path: &Path) -> Option<(u32, u32)> {
     let mut start = [0; 24];
     fs::File::open(path).ok()?.read_exact(&mut start).ok()?;
-    let number = |at: usize| Some(u32::from_be_bytes(*start[at..].first_chunk()?));
-    start
-        .starts_with(png::SIGNATURE)
+    png_size(&start)
+}
+
+pub(super) fn png_size(file: &[u8]) -> Option<(u32, u32)> {
+    let number = |at: usize| Some(u32::from_be_bytes(*file.get(at..)?.first_chunk()?));
+    file.starts_with(png::SIGNATURE)
         .then_some((number(16)?, number(20)?))
 }
 

@@ -7,10 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{contents, is_unassigned, list, pixels, text};
+use vector::Drawing;
+
+use crate::assets::catalog::{contents, is_unassigned, list, png_size, text};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
-use crate::formats::{heif, jpeg};
+use crate::formats::{heif, jpeg, png};
 
 /// What a target asks of its launch images.
 #[derive(Debug, Clone, Copy)]
@@ -169,13 +171,30 @@ fn is_full_screen(image: &Json) -> bool {
     text(image, "extent") == Some("full-screen")
 }
 
-/// The size of a picture. A file with the name of a PNG can have another kind of picture, which goes
-/// into the app as it is.
-fn size_of(path: &Path) -> Option<(u32, u32)> {
-    let file = fs::read(path).ok()?;
-    let jpeg = || jpeg::inspect(&file).ok().map(|it| (it.width, it.height));
-    let heif = || heif::inspect(&file).ok().map(|it| (it.width, it.height));
-    pixels(path).or_else(jpeg).or_else(heif)
+/// The endings of the pictures that `actool` turns into PNG files.
+const CONVERTED: [&str; 6] = ["jpg", "jpeg", "jpe", "heic", "heif", "pdf"];
+
+const PDF_SIGNATURE: &[u8] = b"%PDF";
+
+/// How a GIF, a TIFF, a BMP, a JPEG 2000 and a Photoshop file start. `paron` does not read their size.
+const OTHER_PICTURES: [&[u8]; 6] = [
+    b"GIF8",
+    b"II*\0",
+    b"MM\0*",
+    b"BM",
+    b"\0\0\0\x0cjP  ",
+    b"8BPS",
+];
+
+/// The size of a picture, for which its content counts, and not its name.
+fn size_of(file: &[u8]) -> Option<(u32, u32)> {
+    if file.starts_with(PDF_SIGNATURE) {
+        let page = Drawing::pdf(file.to_vec()).ok()?.draw(1).ok()?;
+        return Some((page.width, page.height));
+    }
+    let jpeg = || jpeg::inspect(file).ok().map(|it| (it.width, it.height));
+    let heif = || heif::inspect(file).ok().map(|it| (it.width, it.height));
+    png_size(file).or_else(jpeg).or_else(heif)
 }
 
 pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, String> {
@@ -229,20 +248,21 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             has_other = true;
             continue;
         }
+        let content = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let kind = path.extension().unwrap_or_default().to_ascii_lowercase();
-        let is_png = kind == "png";
+        let is_named_png = kind == "png";
+        let is_known = is_named_png || CONVERTED.iter().any(|it| kind == *it);
         let unsupported =
             format!("{file} is not a PNG file, which is not supported here: left out");
-        if kind == "pdf" {
-            has_unsupported = true;
-            out.warnings.push(unsupported);
-            continue;
-        }
-        let is_known = is_png || ["jpg", "jpeg", "heic"].iter().any(|it| kind == *it);
-        let Some((width, height)) = size_of(&path).filter(|_| is_known) else {
-            has_other = true;
-            out.warnings
-                .push(format!("{file} is not an image for this: left out"));
+        let Some((width, height)) = size_of(&content).filter(|_| is_known) else {
+            if is_named_png && OTHER_PICTURES.iter().any(|it| content.starts_with(it)) {
+                has_unsupported = true;
+                out.warnings.push(unsupported);
+            } else {
+                has_other = true;
+                out.warnings
+                    .push(format!("{file} is not an image for this: left out"));
+            }
             continue;
         };
         let wanted = place.pixels(scale, is_full_screen(image));
@@ -254,7 +274,10 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             ));
             continue;
         }
-        if !is_png {
+        // `actool` does not look into a file with the name of a PNG.
+        let is_copied = content.starts_with(png::SIGNATURE)
+            || is_named_png && !content.starts_with(PDF_SIGNATURE);
+        if !is_copied {
             has_unsupported = true;
             out.warnings.push(unsupported);
             continue;
@@ -317,7 +340,6 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
 pub(crate) mod tests {
     use super::*;
     use crate::assets::catalog;
-    use crate::formats::png;
 
     /// The start of a PNG file of this size.
     pub(crate) fn picture((width, height): (u32, u32)) -> Vec<u8> {
@@ -336,6 +358,28 @@ pub(crate) mod tests {
             b"\x03\0",
         ]
         .concat()
+    }
+
+    fn pdf((width, height): (u32, u32)) -> Vec<u8> {
+        let mut file = b"%PDF-1.4\n".to_vec();
+        let page = format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}]");
+        let objects = [
+            "/Type /Catalog /Pages 2 0 R",
+            "/Type /Pages /Kids [3 0 R] /Count 1",
+            &page,
+        ];
+        let mut places = String::new();
+        for (index, object) in objects.iter().enumerate() {
+            places += &format!("{:010} 00000 n \n", file.len());
+            file.extend(format!("{} 0 obj << {object} >> endobj\n", index + 1).bytes());
+        }
+        let start = file.len();
+        let end = format!(
+            "xref\n0 4\n0000000000 65535 f \n{places}trailer << /Size 4 /Root 1 0 R >>\n\
+             startxref\n{start}\n%%EOF\n"
+        );
+        file.extend(end.bytes());
+        file
     }
 
     const BOTH: Options<'_> = Options {
@@ -374,7 +418,9 @@ pub(crate) mod tests {
         for (file, size) in files {
             let content = match *size {
                 (0, 0) => b"not a picture".to_vec(),
-                size if file.contains("jp") => jpeg(size),
+                (0, _) => b"GIF89a".to_vec(),
+                size if file.starts_with("jpeg") || file.ends_with(".jpg") => jpeg(size),
+                size if file.ends_with(".pdf") => pdf(size),
                 size => picture(size),
             };
             fs::write(set.join(file), content).unwrap();
@@ -567,17 +613,22 @@ pub(crate) mod tests {
                 format!("{file} is not a PNG file, which is not supported here: left out");
             assert_eq!(outcome(&compiled), (vec![], vec![&*message]));
         }
-        // With the name of a PNG, it takes the file as it is.
-        let compiled = compile_pad("jpeg.png", (768, 1024)).unwrap();
-        assert_eq!(
-            outcome(&compiled),
-            (vec!["Launch-Portrait~ipad.png"], vec![OLD])
-        );
+        // With the name of a PNG, it takes the file as it is, and it knows a PNG by its content.
+        for file in ["jpeg.png", "picture.heic"] {
+            let compiled = compile_pad(file, (768, 1024)).unwrap();
+            let expected = (vec!["Launch-Portrait~ipad.png"], vec![OLD]);
+            assert_eq!(outcome(&compiled), expected, "{file}");
+        }
+        let gif = compile_pad("gif.png", (0, 1)).unwrap();
+        let message = "gif.png is not a PNG file, which is not supported here: left out";
+        assert_eq!(outcome(&gif), (vec![], vec![message]));
         // It refuses these.
         for (file, size, reason) in [
             ("pad.jpg", (100, 100), "is 100x100 but should be 768x1024"),
             ("pad.jpg", (0, 0), "is not an image for this"),
             ("pad.png", (0, 0), "is not an image for this"),
+            ("pad.pdf", (384, 512), "is 384x512 but should be 768x1024"),
+            ("pad.pdf", (0, 0), "is not an image for this"),
             ("pad.tiff", (768, 1024), "is not an image for this"),
         ] {
             let error = compile_pad(file, size).unwrap_err();
