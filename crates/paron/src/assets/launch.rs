@@ -1,0 +1,404 @@
+//! Launch images: the pictures that an app showed while it started, before launch storyboards.
+//!
+//! Each picture has one of a few fixed places, and becomes a file beside `Assets.car` that the
+//! `Info.plist` names. The rules are from the output of `actool` 27.2.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use crate::assets::catalog::{contents, is_unassigned, list, pixels, text};
+use crate::formats::json::Json;
+use crate::formats::plist::{Plist, PlistDict};
+
+/// What a target asks of its launch images.
+#[derive(Debug, Clone, Copy)]
+pub struct Options<'a> {
+    /// `ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME`.
+    pub name: &'a str,
+    pub is_for_phone: bool,
+    pub is_for_pad: bool,
+}
+
+/// What a set of launch images puts in the bundle.
+#[derive(Debug, Default)]
+pub(super) struct Compiled {
+    /// The name in the bundle, and the picture.
+    pub files: BTreeMap<String, PathBuf>,
+    /// The name of a black picture. Without any for an iPhone, the app does not fill its screen.
+    pub black: Option<String>,
+    /// The entries of the `Info.plist`.
+    pub info: Vec<(String, Plist)>,
+    pub warnings: Vec<String>,
+}
+
+/// The picture for an iPhone of 4 inches, in which nothing is.
+pub(super) const BLACK: &[u8] = include_bytes!("black.png");
+
+/// The places before iOS 7 have no version, and an app names them all with one key.
+struct Place {
+    is_pad: bool,
+    subtype: Option<&'static str>,
+    version: Option<&'static str>,
+    is_landscape: bool,
+    scales: &'static [u32],
+    /// The width and the height of the screen, which the device holds upright.
+    points: (u32, u32),
+    /// What comes after the name of the set.
+    suffix: &'static str,
+}
+
+const PHONE: Place = Place {
+    is_pad: false,
+    subtype: None,
+    version: None,
+    is_landscape: false,
+    scales: &[1, 2],
+    points: (320, 480),
+    suffix: "",
+};
+
+const PAD: Place = Place {
+    is_pad: true,
+    points: (768, 1024),
+    suffix: "-Portrait",
+    ..PHONE
+};
+
+/// The one that says that an app fills a screen of 4 inches.
+const FOUR_INCHES: Place = Place {
+    subtype: Some("retina4"),
+    version: Some("7.0"),
+    scales: &[2],
+    points: (320, 568),
+    suffix: "-700-568h",
+    ..PHONE
+};
+
+/// A place for iOS 8 and later.
+const fn newer(
+    subtype: &'static str,
+    version: &'static str,
+    scales: &'static [u32],
+    points: (u32, u32),
+    is_landscape: bool,
+    suffix: &'static str,
+) -> Place {
+    Place {
+        is_pad: false,
+        subtype: Some(subtype),
+        version: Some(version),
+        is_landscape,
+        scales,
+        points,
+        suffix,
+    }
+}
+
+/// In the order of the `Info.plist`.
+#[rustfmt::skip]
+const PLACES: [Place; 17] = [
+    newer("2688h", "12.0", &[3], (414, 896), false, "-1200-Portrait-2688h"),
+    newer("2688h", "12.0", &[3], (414, 896), true, "-1200-Landscape-2688h"),
+    newer("1792h", "12.0", &[2], (414, 896), false, "-1200-Portrait-1792h"),
+    newer("1792h", "12.0", &[2], (414, 896), true, "-1200-Landscape-1792h"),
+    newer("2436h", "11.0", &[3], (375, 812), false, "-1100-Portrait-2436h"),
+    newer("2436h", "11.0", &[3], (375, 812), true, "-1100-Landscape-2436h"),
+    newer("736h", "8.0", &[3], (414, 736), false, "-800-Portrait-736h"),
+    newer("736h", "8.0", &[3], (414, 736), true, "-800-Landscape-736h"),
+    newer("667h", "8.0", &[2], (375, 667), false, "-800-667h"),
+    Place { version: Some("7.0"), scales: &[2], suffix: "-700", ..PHONE },
+    FOUR_INCHES,
+    Place { version: Some("7.0"), suffix: "-700-Portrait", ..PAD },
+    Place { version: Some("7.0"), is_landscape: true, suffix: "-700-Landscape", ..PAD },
+    PHONE,
+    Place { version: None, suffix: "-568h", ..FOUR_INCHES },
+    PAD,
+    Place { is_landscape: true, suffix: "-Landscape", ..PAD },
+];
+
+impl Place {
+    fn is_of(&self, image: &Json, scale: u32) -> bool {
+        let orientation = if self.is_landscape {
+            "landscape"
+        } else {
+            "portrait"
+        };
+        let is_whole = is_full_screen(image)
+            // Before iOS 7, a picture for an iPad could leave out the status bar.
+            || (self.is_pad
+                && self.version.is_none()
+                && text(image, "extent") == Some("to-status-bar"));
+        text(image, "idiom") == Some(if self.is_pad { "ipad" } else { "iphone" })
+            && self.subtype == text(image, "subtype")
+            && self.version == text(image, "minimum-system-version")
+            && text(image, "orientation") == Some(orientation)
+            && self.scales.contains(&scale)
+            && is_whole
+    }
+
+    fn pixels(&self, scale: u32, has_status_bar: bool) -> (u32, u32) {
+        let (width, height) = match (self.points, self.is_landscape) {
+            ((width, height), true) => (height, width),
+            (points, false) => points,
+        };
+        let bar = if has_status_bar { 0 } else { 20 };
+        (width * scale, (height - bar) * scale)
+    }
+
+    fn info(&self, name: &str, version: &str) -> Plist {
+        let (width, height) = self.points;
+        let orientation = if self.is_landscape {
+            "Landscape"
+        } else {
+            "Portrait"
+        };
+        let entries = [
+            ("UILaunchImageMinimumOSVersion", version.to_string()),
+            ("UILaunchImageName", format!("{name}{}", self.suffix)),
+            ("UILaunchImageOrientation", orientation.to_string()),
+            ("UILaunchImageSize", format!("{{{width}, {height}}}")),
+        ];
+        let entries = entries.map(|(key, value)| (key.to_string(), Plist::String(value)));
+        Plist::Dict(PlistDict::from_entries(entries.into()))
+    }
+}
+
+fn is_full_screen(image: &Json) -> bool {
+    text(image, "extent") == Some("full-screen")
+}
+
+pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, String> {
+    let mut out = Compiled::default();
+    let contents = contents(set)?;
+    let name = options.name;
+    let mut used = [false; PLACES.len()];
+    let mut has_wrong_size = false;
+    let mut images: Vec<&Json> = list(&contents, "images").collect();
+    // The last one of a place counts, and one for the full screen before one without the bar.
+    images.sort_by_key(|it| is_full_screen(it));
+    for image in images {
+        let Some(file) = text(image, "filename") else {
+            continue;
+        };
+        let scale = match text(image, "scale") {
+            Some("1x") => 1,
+            Some("2x") => 2,
+            Some("3x") => 3,
+            _ => 0,
+        };
+        let index = PLACES.iter().position(|it| it.is_of(image, scale));
+        let Some(index) = index.filter(|_| !is_unassigned(image)) else {
+            let message = format!("{file} has no place in a set of launch images: left out");
+            out.warnings.push(message);
+            continue;
+        };
+        let place = &PLACES[index];
+        let is_wanted = if place.is_pad {
+            options.is_for_pad
+        } else {
+            options.is_for_phone
+        };
+        if !is_wanted {
+            continue;
+        }
+        let path = set.join(file);
+        if file.contains('/') || !path.is_file() {
+            out.warnings.push(format!("{file} is missing"));
+            continue;
+        }
+        let Some((width, height)) = pixels(&path) else {
+            let message =
+                format!("{file} is not a PNG file, which is not supported here: left out");
+            out.warnings.push(message);
+            continue;
+        };
+        let wanted = place.pixels(scale, is_full_screen(image));
+        if (width, height) != wanted {
+            has_wrong_size = true;
+            out.warnings.push(format!(
+                "{file} is {width}x{height} but should be {}x{}: left out",
+                wanted.0, wanted.1
+            ));
+            continue;
+        }
+        used[index] = true;
+        let scale = match scale {
+            1 => String::new(),
+            scale => format!("@{scale}x"),
+        };
+        let device = if place.is_pad { "~ipad" } else { "" };
+        let target = format!("{name}{}{scale}{device}.png", place.suffix);
+        out.files.insert(target, path);
+    }
+    let four_inches = PLACES.iter().position(|it| it.suffix == FOUR_INCHES.suffix);
+    let four_inches = four_inches.unwrap_or_default();
+    if out.files.is_empty() {
+        if has_wrong_size {
+            return Err(format!(
+                "{}: no launch image has the right size: {}",
+                set.display(),
+                out.warnings.join(", ")
+            ));
+        }
+        if options.is_for_phone {
+            used[four_inches] = true;
+            out.black = Some(format!("{name}{}@2x.png", FOUR_INCHES.suffix));
+        }
+    } else {
+        let message = "launch images are deprecated since iOS 13: use a launch storyboard";
+        out.warnings.push(message.to_string());
+        if options.is_for_phone && !used[four_inches] {
+            let message = "an iPhone of 4 inches needs a launch image for iOS 7 and later";
+            out.warnings.push(message.to_string());
+        }
+    }
+    let used: Vec<&Place> = PLACES
+        .iter()
+        .zip(used)
+        .filter_map(|(it, is_used)| is_used.then_some(it))
+        .collect();
+    if used.iter().any(|it| it.version.is_none()) {
+        out.info.push((
+            "UILaunchImageFile".to_string(),
+            Plist::String(name.to_string()),
+        ));
+    }
+    let images: Vec<Plist> = used
+        .iter()
+        .filter_map(|it| Some(it.info(name, it.version?)))
+        .collect();
+    if !images.is_empty() {
+        out.info
+            .push(("UILaunchImages".to_string(), Plist::Array(images)));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::assets::catalog;
+    use crate::formats::png;
+    use std::fs;
+
+    /// The start of a PNG file of this size.
+    pub(crate) fn picture((width, height): (u32, u32)) -> Vec<u8> {
+        let (width, height) = (width.to_be_bytes(), height.to_be_bytes());
+        [png::SIGNATURE, b"\0\0\0\x0dIHDR", &width, &height].concat()
+    }
+
+    const BOTH: Options<'_> = Options {
+        name: "Launch",
+        is_for_phone: true,
+        is_for_pad: true,
+    };
+
+    /// A picture for an iPhone X and one for an iPhone of 4 inches, in this order.
+    const IMAGES: &str = r#"
+        {"idiom": "iphone", "subtype": "2436h", "scale": "3x", "orientation": "portrait",
+         "extent": "full-screen", "minimum-system-version": "11.0", "filename": "x.png"},
+        {"idiom": "iphone", "subtype": "retina4", "scale": "2x", "orientation": "portrait",
+         "extent": "full-screen", "minimum-system-version": "7.0", "filename": "four.png"}"#;
+
+    /// Compile the pictures with a set in this folder of a catalogue.
+    fn compile_in(
+        name: &str,
+        place: &str,
+        images: &str,
+        files: &[(&str, (u32, u32))],
+        options: Options<'_>,
+    ) -> Result<catalog::Compiled, String> {
+        let root = std::env::temp_dir().join(format!("paron_launch_{name}"));
+        let _ = fs::remove_dir_all(&root);
+        let catalog = root.join("A.xcassets");
+        let set = catalog.join(place).join("Launch.launchimage");
+        fs::create_dir_all(&set).unwrap();
+        let space = r#"{"properties": {"provides-namespace": true}}"#;
+        fs::write(set.parent().unwrap().join("Contents.json"), space).unwrap();
+        fs::write(
+            set.join("Contents.json"),
+            format!(r#"{{"images": [{images}]}}"#),
+        )
+        .unwrap();
+        for (file, size) in files {
+            fs::write(set.join(file), picture(*size)).unwrap();
+        }
+        let options = catalog::Options {
+            launch_image: Some(options),
+            ..catalog::Options::default()
+        };
+        let compiled = catalog::compile(&[catalog], options);
+        fs::remove_dir_all(&root).unwrap();
+        compiled
+    }
+
+    /// The files, and what the warnings say.
+    fn outcome(compiled: &catalog::Compiled) -> (Vec<&str>, Vec<&str>) {
+        let files = compiled.loose.keys().chain(compiled.drawn.keys());
+        let warnings = compiled
+            .warnings
+            .iter()
+            .map(|it| it.split_once(": ").unwrap().1);
+        (files.map(String::as_str).collect(), warnings.collect())
+    }
+
+    const OLD: &str = "launch images are deprecated since iOS 13: use a launch storyboard";
+    const X: &str = "Launch-1100-Portrait-2436h@3x.png";
+    const FOUR: &str = "Launch-700-568h@2x.png";
+
+    #[test]
+    fn a_picture_that_does_not_fit_is_left_out() {
+        let four = ("four.png", (640, 1136));
+        let compiled = |name: &str, files: &[_]| compile_in(name, "", IMAGES, files, BOTH);
+        let both = compiled("both", &[("x.png", (1125, 2436)), four]).unwrap();
+        assert_eq!(outcome(&both), (vec![X, FOUR], vec![OLD]));
+        let wrong = compiled("wrong", &[("x.png", (100, 100)), four]).unwrap();
+        let message = "x.png is 100x100 but should be 1125x2436: left out";
+        assert_eq!(outcome(&wrong), (vec![FOUR], vec![message, OLD]));
+        let missing = compiled("missing", &[("x.png", (1125, 2436))]).unwrap();
+        let needed = "an iPhone of 4 inches needs a launch image for iOS 7 and later";
+        let messages = vec!["four.png is missing", OLD, needed];
+        assert_eq!(outcome(&missing), (vec![X], messages));
+        let error = compiled("no_size", &[("x.png", (100, 100))]).unwrap_err();
+        assert!(
+            error.contains("no launch image has the right size"),
+            "{error}"
+        );
+
+        // No device has this size.
+        let images = IMAGES.replace("2436h", "2796h");
+        let files = [("x.png", (1290, 2796)), four];
+        let unknown = compile_in("unknown", "", &images, &files, BOTH).unwrap();
+        let message = "x.png has no place in a set of launch images: left out";
+        assert_eq!(outcome(&unknown), (vec![FOUR], vec![message, OLD]));
+    }
+
+    #[test]
+    fn an_app_for_an_iphone_fills_its_screen_without_a_picture() {
+        let compiled = compile_in("black", "", "", &[], BOTH).unwrap();
+        assert_eq!(outcome(&compiled), (vec![FOUR], vec![]));
+        let image = png::decode(&compiled.drawn[FOUR]).unwrap();
+        assert_eq!((image.width, image.height), (640, 1136));
+        assert_eq!(compiled.launch_info.len(), 1);
+        let options = Options {
+            is_for_phone: false,
+            ..BOTH
+        };
+        let files = [("x.png", (1125, 2436))];
+        let compiled = compile_in("pad", "", IMAGES, &files, options).unwrap();
+        assert_eq!(outcome(&compiled), (vec![], vec![]));
+        assert_eq!(compiled.launch_info, []);
+    }
+
+    #[test]
+    fn a_set_that_the_app_cannot_find_is_an_error() {
+        let options = Options {
+            name: "Other",
+            ..BOTH
+        };
+        let error = compile_in("other", "", IMAGES, &[], options).unwrap_err();
+        assert_eq!(error, "no set of launch images is called `Other`");
+        let error = compile_in("space", "Space", IMAGES, &[], BOTH).unwrap_err();
+        assert!(error.contains("a folder with a namespace"), "{error}");
+    }
+}

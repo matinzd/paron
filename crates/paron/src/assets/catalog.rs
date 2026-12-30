@@ -16,11 +16,13 @@ use crate::assets::car_writer::{self, Appearance, Asset, Direction, Part, Varian
 use crate::assets::color;
 use crate::assets::file_types;
 use crate::assets::icon_composer;
+use crate::assets::launch;
 use crate::assets::rendition::{
     self, ImageFile, ImageKind, Intent, Origin, Picture, SymbolRendering, VectorKind,
 };
 use crate::assets::stickers;
 use crate::formats::json::{self, Json};
+use crate::formats::plist::Plist;
 use crate::formats::{heif, jpeg, png};
 use unicode_normalization::UnicodeNormalization;
 use vector::symbol::{self, Symbol};
@@ -33,6 +35,8 @@ pub enum Set {
     Color,
     Data,
     Image,
+    /// Only the one that the target names is in the app, as with `actool`.
+    LaunchImage,
     SpriteAtlas,
     /// A sticker, or a few that become an animated one. Only a sticker pack has them.
     Sticker,
@@ -51,7 +55,7 @@ pub const SETS: [(&str, Set); 33] = [
     ("imageset", Set::Image),
     ("spriteatlas", Set::SpriteAtlas),
     ("symbolset", Set::Symbol),
-    ("launchimage", Set::Unsupported),
+    ("launchimage", Set::LaunchImage),
     ("brandassets", Set::Unsupported),
     ("stickerpack", Set::StickerPack),
     ("stickersequence", Set::Sticker),
@@ -117,6 +121,7 @@ pub struct Options<'a> {
     pub alternate_icons: &'a [&'a str],
     /// `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS`: each other icon is an alternate one.
     pub has_all_icons: bool,
+    pub launch_image: Option<launch::Options<'a>>,
     /// `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`.
     pub accent_color: Option<&'a str>,
     /// `ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME`.
@@ -134,7 +139,7 @@ pub struct Options<'a> {
 }
 
 /// What the catalogues of a target put in its bundle.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Compiled {
     /// The `Assets.car`, unless nothing went into it.
     pub car: Option<Vec<u8>>,
@@ -145,6 +150,8 @@ pub struct Compiled {
     pub icon: Option<AppIcon>,
     /// The icons that the app can change to, by name.
     pub alternate_icons: BTreeMap<String, AppIcon>,
+    /// The entries of the `Info.plist` for the launch images.
+    pub launch_info: Vec<(String, Plist)>,
     /// The icon of an extension for Messages.
     pub messages_icon: Option<stickers::Icon>,
     /// The folder of the sticker pack.
@@ -219,6 +226,7 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         symbol_sets: BTreeMap::new(),
         color_sets: BTreeMap::new(),
         icon_sets: Vec::new(),
+        launch_sets: Vec::new(),
         sticker_icons: Vec::new(),
         sticker_packs: Vec::new(),
         out: Compiled::default(),
@@ -238,6 +246,7 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
     if !compiler.messages_icon()? {
         compiler.app_icons()?;
     }
+    compiler.launch_images()?;
     compiler.sticker_pack()?;
     if !catalogs.is_empty() {
         compiler.missing_colors();
@@ -269,6 +278,8 @@ struct Compiler<'a> {
     /// The colour sets, by name.
     color_sets: BTreeMap<String, PathBuf>,
     icon_sets: Vec<PathBuf>,
+    /// The sets of launch images, with the namespace that they are in.
+    launch_sets: Vec<(String, PathBuf)>,
     /// The icons for an extension of Messages.
     sticker_icons: Vec<PathBuf>,
     sticker_packs: Vec<PathBuf>,
@@ -357,6 +368,7 @@ impl Compiler<'_> {
                 }
                 Some(Set::SpriteAtlas) => self.sprite_atlas(&path, prefix, &stem)?,
                 Some(Set::AppIcon) => self.icon_sets.push(path),
+                Some(Set::LaunchImage) => self.launch_sets.push((prefix.to_string(), path)),
                 Some(set @ (Set::Data | Set::Symbol | Set::Color)) => {
                     let (kind, sets) = match set {
                         Set::Data => ("data", &mut self.data_sets),
@@ -890,6 +902,37 @@ impl Compiler<'_> {
             let icon = icon.map(|icon| (name, icon));
             self.out.alternate_icons.extend(icon);
         }
+        Ok(())
+    }
+
+    fn launch_images(&mut self) -> Result<(), String> {
+        let Some(options) = self.options.launch_image else {
+            return Ok(());
+        };
+        let name = options.name;
+        let mut sets = std::mem::take(&mut self.launch_sets).into_iter();
+        let mut sets = sets.by_ref().filter(|(_, set)| name_of(set) == name);
+        let Some((namespace, set)) = sets.next() else {
+            return Err(format!("no set of launch images is called `{name}`"));
+        };
+        if !namespace.is_empty() {
+            return Err(format!(
+                "{}: launch images cannot be in a folder with a namespace",
+                set.display()
+            ));
+        }
+        for (_, other) in sets {
+            let message = format!("another set of launch images is called `{name}`: left out");
+            self.warn(&other, &message);
+        }
+        let launch = launch::compile(&set, options)?;
+        for warning in launch.warnings {
+            self.warn(&set, &warning);
+        }
+        self.out.loose.extend(launch.files);
+        let black = launch.black.map(|name| (name, launch::BLACK.to_vec()));
+        self.out.drawn.extend(black);
+        self.out.launch_info = launch.info;
         Ok(())
     }
 
@@ -1569,7 +1612,7 @@ fn large<'a, 'b>(entries: &'a [Entry<'b>]) -> Option<&'a Entry<'b>> {
 }
 
 /// The size of a PNG file. A file of another kind is an error later.
-fn pixels(path: &Path) -> Option<(u32, u32)> {
+pub(super) fn pixels(path: &Path) -> Option<(u32, u32)> {
     let mut start = [0; 24];
     fs::File::open(path).ok()?.read_exact(&mut start).ok()?;
     let number = |at: usize| Some(u32::from_be_bytes(*start[at..].first_chunk()?));
@@ -2078,6 +2121,7 @@ mod tests {
         app_icon: Some("AppIcon"),
         alternate_icons: &[],
         has_all_icons: false,
+        launch_image: None,
         accent_color: None,
         widget_background_color: None,
         icon_files: IconFiles::HomeScreen,

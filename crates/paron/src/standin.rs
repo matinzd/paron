@@ -20,6 +20,7 @@ use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{self, AppIcon, Compiled};
+use crate::assets::launch;
 use crate::assets::stickers;
 use crate::assets::symbols;
 use crate::assets::texture_atlas;
@@ -85,6 +86,7 @@ const VALUES: &[&str] = &[
     "--generate-swift-asset-symbols",
     "-l",
     "--language",
+    "--launch-image",
     "--output-directory",
     "--output-format",
     "--output-partial-info-plist",
@@ -866,10 +868,18 @@ fn assets(call: &Call<'_>) -> Result<()> {
         strings: strings.map_or(&[][..], Vec::as_slice),
     };
     let alternates = call.values.get("--alternate-app-icon");
+    let devices = call.values.get("--target-device");
+    let devices = devices.map_or(&[][..], Vec::as_slice);
+    let launch_image = call.value("--launch-image").filter(|it| !it.is_empty());
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         alternate_icons: alternates.map_or(&[][..], Vec::as_slice),
         has_all_icons: call.has("--include-all-app-icons"),
+        launch_image: launch_image.map(|name| launch::Options {
+            name,
+            is_for_phone: devices.contains(&"iphone"),
+            is_for_pad: devices.contains(&"ipad"),
+        }),
         accent_color: call.value("--accent-color"),
         widget_background_color: call.value("--widget-background-color"),
         icon_files,
@@ -908,8 +918,6 @@ fn assets(call: &Call<'_>) -> Result<()> {
         outputs.push(target);
     }
     let mut info = PlistDict::from_entries(Vec::new());
-    let devices = call.values.get("--target-device");
-    let devices = devices.map_or(&[][..], Vec::as_slice);
     set_assets(&mut info, &compiled, devices);
     call.write_info(info)?;
     inputs.extend(cars.iter().map(PathBuf::as_path));
@@ -1046,6 +1054,9 @@ fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
 /// Name the app's icon and its colours. `devices` are the ones that the app is for.
 fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
     set_icons(dict, assets.icon.as_ref(), &assets.alternate_icons, devices);
+    for (key, value) in &assets.launch_info {
+        dict.insert(key, value.clone());
+    }
     if let Some(icon) = &assets.messages_icon {
         set_messages_icon(dict, icon);
     }
@@ -1733,6 +1744,56 @@ mod tests {
         // One that compiles stays as it is.
         assert_eq!(compile(launch, ""), 0);
         assert!(!nib.exists());
+    }
+
+    /// The files and the `Info.plist` of `actool`, for a set with a picture in each place.
+    #[test]
+    fn launch_images_are_beside_the_catalogue() {
+        let out = folder("launch_images");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        let set = out.join("A.xcassets/LaunchImage.launchimage");
+        copy_tree(&fixture("LaunchImages/LaunchImage.launchimage"), &set).unwrap();
+        let contents = fs::read(set.join("Contents.json")).unwrap();
+        let contents: serde_json::Value = serde_json::from_slice(&contents).unwrap();
+        for image in contents["images"].as_array().unwrap() {
+            let name = image["filename"].as_str().unwrap();
+            let (width, height) = name.trim_end_matches(".png").split_once('x').unwrap();
+            let size = (width.parse().unwrap(), height.parse().unwrap());
+            fs::write(set.join(name), launch::tests::picture(size)).unwrap();
+        }
+        let compile = |arguments: &[&str]| {
+            let _ = fs::remove_dir_all(out.join("made"));
+            let (catalog, made, info) = (path("A.xcassets"), path("made"), path("info.plist"));
+            let mut call = vec![&*catalog, "--compile", &made];
+            call.extend(["--output-partial-info-plist", &info]);
+            call.extend(arguments);
+            assert_eq!(run("actool", &call), 0);
+            let names = fs::read_dir(out.join("made")).unwrap();
+            let names = names.map(|it| it.unwrap().file_name().into_string().unwrap());
+            let names: BTreeSet<String> = names.collect();
+            (names, plist::parse_any(&fs::read(info).unwrap()).unwrap())
+        };
+        let devices = ["--target-device", "iphone", "--target-device", "ipad"];
+        let (names, info) = compile(&[&["--launch-image", "LaunchImage"][..], &devices].concat());
+        let expected = fs::read_to_string(fixture("LaunchImages/files.txt")).unwrap();
+        assert!(names.iter().eq(expected.lines()), "{names:?}");
+        let expected = fs::read(fixture("LaunchImages/Info.plist")).unwrap();
+        assert_eq!(info, plist::parse_any(&expected).unwrap());
+        for (name, size) in [
+            // The one for the full screen, and not the one without the status bar.
+            ("LaunchImage-Portrait~ipad.png", (768, 1024)),
+            ("LaunchImage-Landscape@2x~ipad.png", (2048, 1496)),
+            ("LaunchImage-1200-Landscape-1792h@2x.png", (1792, 828)),
+        ] {
+            let bytes = fs::read(out.join("made").join(name)).unwrap();
+            assert_eq!(bytes, launch::tests::picture(size), "{name}");
+        }
+        // A set that the target does not name is not in the app.
+        for unnamed in [&[][..], &["--launch-image", ""]] {
+            let (names, info) = compile(&[unnamed, &devices].concat());
+            assert_eq!(names, BTreeSet::new());
+            assert_eq!(info, Plist::Dict(PlistDict::from_entries(Vec::new())));
+        }
     }
 
     #[test]
