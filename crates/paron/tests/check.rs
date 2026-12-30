@@ -13,8 +13,7 @@ fn temporary(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("paron_check_{name}"));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    // The names in a report are those of the real folder.
-    std::fs::canonicalize(folder).unwrap()
+    folder
 }
 
 /// Run `paron check`, without an SDK and without Swift Build. Returns its exit code, its report and
@@ -394,6 +393,8 @@ fn a_project_behind_a_symbolic_link_starts_from_its_real_folder() {
         let (_, report, _) = check(&["-project", path.to_str().unwrap(), "-target", "App"]);
         let stops = items(&report, STOPS);
         assert_eq!(stops.len(), 3, "{}: {report}", path.display());
+        let is_short = |it: &&str| it.starts_with("../Main.storyboard: ");
+        assert!(stops.iter().all(is_short), "{}: {report}", path.display());
     }
     std::fs::remove_dir_all(&folder).unwrap();
 }

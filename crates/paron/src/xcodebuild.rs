@@ -494,7 +494,11 @@ fn sdk_of_destination(
 
 /// Expand a `.xcodeproj` directory to the `project.pbxproj` inside it.
 fn project_path(value: &str) -> PathBuf {
-    let path = PathBuf::from(value);
+    let mut path = PathBuf::from(value);
+    // Xcode follows a link that is the project, but not one that a workspace names.
+    if path.is_symlink() {
+        path = crate::xcproj::real(&path).unwrap_or(path);
+    }
     if path.extension().and_then(|e| e.to_str()) == Some("xcodeproj") {
         return path.join("project.pbxproj");
     }

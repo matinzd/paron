@@ -16,6 +16,7 @@ use crate::ib::storyboard;
 use crate::package::{self, kind_of};
 use crate::settings::{ResolvedSettings, matches_pattern, standardized};
 use crate::standin;
+use crate::xcproj;
 
 /// What a look at a project finds.
 #[derive(Debug, Default)]
@@ -62,9 +63,7 @@ pub fn examine(request: &Request) -> Report {
             .not_checked
             .push("the rest of the project, because of the error".to_string());
     }
-    let project = std::path::absolute(request.project);
-    let project = project.unwrap_or_else(|_| request.project.to_path_buf());
-    report.tidy(project.parent().unwrap_or(&project));
+    report.tidy(&xcproj::base_dir(&request.project.join("document")));
     report
 }
 
