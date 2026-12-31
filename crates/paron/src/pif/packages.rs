@@ -10,11 +10,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{Value, json};
+use unicode_normalization::UnicodeNormalization;
 
 use super::{Member, text};
 use crate::formats::plist::Plist;
 use crate::pbxproj::{PbxObject, is_swift_package, list_folder, plist_to_setting_string};
-use crate::settings::on_disk;
+use crate::settings::{on_disk, standardized};
 
 /// The folder of the package that depends on all the others. No other package may have the
 /// same name.
@@ -296,8 +297,9 @@ pub(super) fn read(
             return Err(format!("the Swift packages:\n{}", messages.trim_end()));
         }
     };
-    let objects = serde_json::from_slice(&output.stdout)
+    let mut objects: Vec<Value> = serde_json::from_slice(&output.stdout)
         .map_err(|error| format!("cannot read the description of the packages: {error}"))?;
+    name_programs(&mut objects, &place);
     let mut packages = Packages::of_workspace(objects, ROOT);
     let warnings = messages
         .lines()
@@ -306,6 +308,31 @@ pub(super) fn read(
     let warnings = warnings.filter(|it| !it.starts_with(&format!("'{ROOT}'")));
     packages.warnings.extend(warnings.map(str::to_string));
     Ok(packages)
+}
+
+/// A plug-in of a package can run a program of the package. The package manager names the place where it
+/// would build the program itself, so name the one of this build.
+fn name_programs(objects: &mut [Value], packages: &Path) {
+    let place = packages.join("out/Products/Debug");
+    let place = standardized(&place.to_string_lossy());
+    // It can write an accent in two ways.
+    let places = [place.nfc().collect(), place.nfd().collect(), place];
+    for object in objects {
+        replace(object, &places);
+    }
+}
+
+fn replace(value: &mut Value, places: &[String; 3]) {
+    match value {
+        Value::String(text) => {
+            for place in places {
+                *text = text.replace(place, "$(BUILD_DIR)/$(CONFIGURATION)");
+            }
+        }
+        Value::Array(all) => all.iter_mut().for_each(|it| replace(it, places)),
+        Value::Object(all) => all.values_mut().for_each(|it| replace(it, places)),
+        _ => {}
+    }
 }
 
 /// Give the folder of a target the name that the manifest has for it, when only the case of its
@@ -357,6 +384,32 @@ fn compiler_for_manifests(folder: &Path) -> std::io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_of_a_package_has_the_place_of_this_build() {
+        // Both ways to write the accent, and a letter that JSON writes in another way.
+        let command = |place: &str| {
+            json!([{"contents": {"customTasks": [{
+                "commandLine": [format!("{place}/Debug/Maker"), format!("{place}/Debug-linux-aarch64/Maker")],
+                "outputFilePaths": ["/a/plugins/Made.swift"],
+            }]}}])
+        };
+        for name in ["caf\u{e9} \"1\"", "cafe\u{301} \"1\""] {
+            let mut objects = command(&format!("/{name}/out/Products"));
+            let packages = Path::new("/b/../caf\u{e9} \"1\"/.");
+            name_programs(objects.as_array_mut().unwrap(), packages);
+            assert_eq!(
+                objects[0]["contents"]["customTasks"][0],
+                json!({
+                    "commandLine": [
+                        "$(BUILD_DIR)/$(CONFIGURATION)/Maker",
+                        "$(BUILD_DIR)/$(CONFIGURATION)-linux-aarch64/Maker",
+                    ],
+                    "outputFilePaths": ["/a/plugins/Made.swift"],
+                })
+            );
+        }
+    }
 
     /// The disk of a Mac finds these folders without a link.
     #[cfg(target_os = "linux")]
