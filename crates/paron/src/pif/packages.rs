@@ -296,7 +296,13 @@ pub(super) fn read(
             return Err(format!("the Swift packages:\n{}", messages.trim_end()));
         }
     };
-    let objects = serde_json::from_slice(&output.stdout)
+    // A plug-in of a package runs a program of the package. The package manager names the place where it
+    // would build the program itself.
+    let own = fs::canonicalize(&place).map_err(|error| format!("{}: {error}", place.display()))?;
+    let own = own.join("out/Products/Debug");
+    let description = String::from_utf8_lossy(&output.stdout)
+        .replace(&*own.to_string_lossy(), "$(BUILD_DIR)/$(CONFIGURATION)");
+    let objects = serde_json::from_str(&description)
         .map_err(|error| format!("cannot read the description of the packages: {error}"))?;
     let mut packages = Packages::of_workspace(objects, ROOT);
     let warnings = messages

@@ -438,9 +438,9 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 ## What does not work
 
 * **Plug-ins and traits of Swift packages.** A plug-in that a target of the project uses does not
-  run, with a warning. One that a package uses for itself runs, when its program is in a binary target
-  or on the computer. That program must be for the computer that builds. One that the package
-  compiles for its plug-in is not found, and the build stops. A project that names the traits of a package stops with an error.
+  run, with a warning. One that a package uses for itself runs. Its program can be one of the package,
+  in a binary target, or on the computer, and must be for the computer that builds. A project that
+  names the traits of a package stops with an error.
 * **A part of the App Intents**, with a warning ([more](#app-intents)).
 * **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
   itself, and leaves out most defaults of Xcode.

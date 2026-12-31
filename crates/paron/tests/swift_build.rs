@@ -842,7 +842,8 @@ fn a_package_for_distribution_can_have_types_of_cxx() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
-/// A plugin of a package runs on this computer, and here it writes a file for the package.
+/// A plugin of a package runs on this computer, and here a tool and a program of the package write a
+/// file for it.
 #[test]
 fn a_package_can_have_a_plugin_for_the_build() {
     if !is_ready() {
@@ -856,26 +857,40 @@ fn a_package_can_have_a_plugin_for_the_build() {
     let target = ".target(name: \"Tools\")";
     assert!(text.contains(target));
     let targets = ".target(name: \"Tools\", plugins: [\"Names\"]), \
-                   .plugin(name: \"Names\", capability: .buildTool())";
+                   .executableTarget(name: \"Maker\"), \
+                   .plugin(name: \"Names\", capability: .buildTool(), dependencies: [\"Maker\"])";
     std::fs::write(&manifest, text.replace(target, targets)).unwrap();
     std::fs::create_dir_all(tools.join("Plugins/Names")).unwrap();
     let plugin = r#"
 import PackagePlugin
 @main struct Names: BuildToolPlugin {
-    func createBuildCommands(context: PluginContext, target: Target) -> [Command] {
+    func createBuildCommands(context: PluginContext, target: Target) throws -> [Command] {
         let file = context.pluginWorkDirectory.appending("Name.swift")
+        let made = context.pluginWorkDirectory.appending("Made.swift")
         let script = "echo 'let written = \"hammer\"' > \"$0\""
         return [.buildCommand(displayName: "Name", executable: Path("/bin/sh"),
-                              arguments: ["-c", script, file], outputFiles: [file])]
+                              arguments: ["-c", script, file], outputFiles: [file]),
+                .buildCommand(displayName: "Made", executable: try context.tool(named: "Maker").path,
+                              arguments: [made], outputFiles: [made])]
     }
 }
 "#;
     std::fs::write(tools.join("Plugins/Names/Names.swift"), plugin).unwrap();
-    let swift = "public let toolName = written\n";
+    let swift = "public let toolName = written + made\n";
     std::fs::write(tools.join("Sources/Tools/Tools.swift"), swift).unwrap();
+    std::fs::create_dir_all(tools.join("Sources/Maker")).unwrap();
+    let maker = r#"
+import Foundation
+try "let made = \"nail\"".write(toFile: CommandLine.arguments[1], atomically: true, encoding: .utf8)
+"#;
+    std::fs::write(tools.join("Sources/Maker/main.swift"), maker).unwrap();
 
-    let output = build(&project, "Packages", &out);
-    assert!(output.status.success(), "{output:?}");
+    for configuration in ["Debug", "Release"] {
+        let mut build = build_command(&project, "Packages", &out);
+        let output = build.args(["-configuration", configuration]).output();
+        let output = output.unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
     std::fs::remove_dir_all(&project).unwrap();
     std::fs::remove_dir_all(&out).unwrap();
 }
