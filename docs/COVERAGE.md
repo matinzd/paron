@@ -20,7 +20,7 @@ Measured against Xcode 27.2 (27B52).
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
 | Types and states of a button | 11 | 11 | 0 | 0 | 0 | 0 |
 | Other features | 18 | 18 | 0 | 0 | 0 | 0 |
-| Kinds of set in an asset catalogue | 26 | 8 | 0 | 18 | 0 | 0 |
+| Kinds of set in an asset catalogue | 26 | 9 | 0 | 17 | 0 | 0 |
 
 Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
 
@@ -466,8 +466,8 @@ has are on `view`, and those of a control are on one control.
 
 ## Kinds of set in an asset catalogue
 
-* **Refused** (18): `arresourcegroup`, `brandassets`, `complicationset`, `cubetextureset`, `gcdashboardimage`, `gcleaderboard`, `gcleaderboardset`, `glyphset`, `iconbadgeset`, `iconset`, `iconstack`, `iconstackgroup`, `imagestack`, `launchimage`, `modelset`, `sidebariconset`, `solidimagestack`, `textureset`
-* **Same** (8): `appiconset`, `colorset`, `dataset`, `imageset`, `spriteatlas`, `stickerpack`, `stickersiconset`, `symbolset`
+* **Refused** (17): `arresourcegroup`, `brandassets`, `complicationset`, `cubetextureset`, `gcdashboardimage`, `gcleaderboard`, `gcleaderboardset`, `glyphset`, `iconbadgeset`, `iconset`, `iconstack`, `iconstackgroup`, `imagestack`, `modelset`, `sidebariconset`, `solidimagestack`, `textureset`
+* **Same** (9): `appiconset`, `colorset`, `dataset`, `imageset`, `launchimage`, `spriteatlas`, `stickerpack`, `stickersiconset`, `symbolset`
 
 ## Files that a compiler of Xcode reads
 

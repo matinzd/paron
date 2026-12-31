@@ -106,6 +106,11 @@ pub fn animation(frames: &[Frame], milliseconds: u16, plays: u32) -> Result<Vec<
     Ok(file)
 }
 
+/// The size of the first page of a PDF, in points.
+pub fn pdf_page_size(bytes: Vec<u8>) -> Result<(f64, f64), String> {
+    Ok(pdf::Pdf::read(bytes)?.page_size())
+}
+
 impl Drawing {
     pub fn svg(bytes: &[u8]) -> Result<Self, String> {
         let source = Source::Svg(Box::new(svg::Svg::read(bytes)?));

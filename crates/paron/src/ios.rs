@@ -24,6 +24,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::package::copy_tree_with;
+
 /// An iOS SDK on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IosSdk {
@@ -180,9 +182,18 @@ pub const STICKER_PROGRAM: &str = "Library/Application Support/MessagesApplicati
 /// Only the `targets:` lists change: a stub's symbol list is what the link
 /// needs, and it is left exactly as Apple shipped it.
 pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
-    fs::create_dir_all(destination)?;
     let mut rewritten = 0;
-    copy_and_rewrite(source, destination, &mut rewritten)?;
+    copy_tree_with(source, destination, &mut |from, to| {
+        if from.extension().is_none_or(|it| it != "tbd") {
+            return fs::copy(from, to).map(|_| ());
+        }
+        let text = fs::read_to_string(from)?;
+        let patched = rewrite_unknown_architectures(&text);
+        if patched != text {
+            rewritten += 1;
+        }
+        fs::write(to, patched)
+    })?;
     copy_sticker_program(source, destination)?;
     if let Some(file) = xcode_version_file(source) {
         fs::write(destination.join(XCODE_VERSION), fs::read(file)?)?;
@@ -204,45 +215,6 @@ fn copy_sticker_program(source: &Path, destination: &Path) -> io::Result<()> {
     // It is there from the last time, and read-only.
     let _ = fs::remove_file(&copy);
     fs::copy(program, copy)?;
-    Ok(())
-}
-
-fn copy_and_rewrite(source: &Path, destination: &Path, rewritten: &mut usize) -> io::Result<()> {
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let path = entry.path();
-        let target = destination.join(entry.file_name());
-        let file_type = entry.file_type()?;
-
-        if file_type.is_symlink() {
-            // Keep symlinks as links; they are how Apple shares stub names.
-            if let Ok(link) = fs::read_link(&path) {
-                let _ = fs::remove_file(&target);
-                #[cfg(unix)]
-                let _ = std::os::unix::fs::symlink(link, &target);
-            }
-            continue;
-        }
-        if file_type.is_dir() {
-            fs::create_dir_all(&target)?;
-            copy_and_rewrite(&path, &target, rewritten)?;
-            continue;
-        }
-
-        // Xcode's files are read-only and a copy keeps that, so a second
-        // preparation has to replace them rather than write over them.
-        let _ = fs::remove_file(&target);
-        if path.extension().and_then(|e| e.to_str()) == Some("tbd") {
-            let text = fs::read_to_string(&path)?;
-            let patched = rewrite_unknown_architectures(&text);
-            if patched != text {
-                *rewritten += 1;
-            }
-            fs::write(&target, patched)?;
-        } else {
-            fs::copy(&path, &target)?;
-        }
-    }
     Ok(())
 }
 
@@ -524,6 +496,43 @@ mod tests {
         for _ in 0..2 {
             prepare_stubs(&source, &dir.join("out")).unwrap();
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preparing_stops_at_a_link_that_it_cannot_make() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("links");
+        let root = fake_sdk(&dir);
+        let out = dir.join("prepared");
+        let link = |sdk: &Path| sdk.join("usr/lib/libz.tbd");
+        std::os::unix::fs::symlink("libz.1.tbd", link(&root)).unwrap();
+        // A second preparation replaces the link, which names no file here.
+        for _ in 0..2 {
+            prepare_stubs(&root, &out).unwrap();
+            assert_eq!(fs::read_link(link(&out)).unwrap(), Path::new("libz.1.tbd"));
+        }
+
+        fs::remove_file(link(&out)).unwrap();
+        fs::create_dir(link(&out)).unwrap();
+        let error = prepare_stubs(&root, &out).unwrap_err().to_string();
+        assert!(error.contains(link(&out).to_str().unwrap()), "{error}");
+
+        // Nothing is in the way, and the link itself cannot be made.
+        fs::remove_dir(link(&out)).unwrap();
+        let folder = out.join("usr/lib");
+        let set_mode = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode));
+        set_mode(0o555).unwrap();
+        let is_root = fs::write(folder.join("file"), "").is_ok();
+        let result = prepare_stubs(&root, &out);
+        set_mode(0o755).unwrap();
+        if is_root {
+            eprintln!("skipping: root can write into each folder");
+            return;
+        }
+        let error = result.unwrap_err().to_string();
+        assert!(error.starts_with("cannot copy "), "{error}");
+        assert!(error.contains(link(&out).to_str().unwrap()), "{error}");
     }
 
     #[test]

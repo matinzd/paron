@@ -65,6 +65,9 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   them with `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS`. An app for iOS 14 or older also gets
   their files for the home screen. A name without an icon gives a warning, where `actool` says
   nothing.
+* The launch images that `ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME` names, which old apps have beside a
+  launch storyboard. Each becomes a file of the app, and `Info.plist` gets the `UILaunchImages`
+  entries that `actool` would give. A picture that is not a PNG is left out, with a warning.
 * Sticker packs for Messages, with single stickers and sequences of pictures, which become one PNG that
   moves, and the icon of the pack. The SDK must have the program of such an extension
   ([more](SDK.md#compare-and-prepare)).

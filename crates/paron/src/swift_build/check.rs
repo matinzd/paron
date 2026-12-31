@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::{EmptyPods, Request, contents, empty_pods, mac_programs};
-use crate::assets::{catalog, stickers};
+use crate::assets::{catalog, launch, stickers};
 use crate::core_data;
 use crate::filetype;
 use crate::ib::storyboard;
@@ -322,12 +322,18 @@ impl Target<'_> {
             pack_prefix: is_messages.then_some("sticker-pack."),
             strings: &[],
         };
+        let families = self.settings.text("TARGETED_DEVICE_FAMILY");
         let alternates = setting("ALTERNATE_APPICON_NAMES").unwrap_or_default();
         let alternates: Vec<&str> = alternates.split_whitespace().collect();
         let options = catalog::Options {
             app_icon: setting("APPICON_NAME"),
             alternate_icons: &alternates,
             has_all_icons: setting("INCLUDE_ALL_APPICON_ASSETS") == Some("YES"),
+            launch_image: setting("LAUNCHIMAGE_NAME").map(|name| launch::Options {
+                name,
+                is_for_phone: families.contains('1'),
+                is_for_pad: families.contains('2'),
+            }),
             accent_color: setting("GLOBAL_ACCENT_COLOR_NAME"),
             widget_background_color: setting("WIDGET_BACKGROUND_COLOR_NAME"),
             icon_files,

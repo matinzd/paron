@@ -811,7 +811,7 @@ fn an_sdk_that_the_user_names_has_to_be_one() {
 
     // A build says it before anything about the signature.
     let options = &settings[..settings.len() - 1];
-    let output = paron(&[options, &["CODE_SIGNING_ALLOWED=NO", "build"]].concat());
+    let output = paron(&[options, &["build"]].concat());
     let error = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(65), "{error}");
     assert!(error.contains(&of_variable), "{error}");

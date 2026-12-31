@@ -204,6 +204,17 @@ pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
 /// Copy a directory, keeping the symbolic links inside it as links. A file or a link that is there
 /// is replaced.
 pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
+    copy_tree_with(source, destination, &mut |from, to| {
+        fs::copy(from, to).map(|_| ())
+    })
+}
+
+/// [`copy_tree`], with `copy_file` for each file that is not a link.
+pub(crate) fn copy_tree_with(
+    source: &Path,
+    destination: &Path,
+    copy_file: &mut dyn FnMut(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
     fs::create_dir_all(destination).map_err(|it| named(destination, &it))?;
     for entry in fs::read_dir(source).map_err(|it| named(source, &it))? {
         let entry = entry.map_err(|it| named(source, &it))?;
@@ -211,7 +222,7 @@ pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
         let target = destination.join(entry.file_name());
         let kind = entry.file_type().map_err(|it| named(&path, &it))?;
         if kind.is_dir() {
-            copy_tree(&path, &target)?;
+            copy_tree_with(&path, &target, copy_file)?;
             continue;
         }
         match fs::remove_file(&target) {
@@ -223,7 +234,7 @@ pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
         let copied = if kind.is_symlink() {
             fs::read_link(&path).and_then(|to| symlink(&to, &target))
         } else {
-            fs::copy(&path, &target).map(|_| ())
+            copy_file(&path, &target)
         };
         copied.map_err(|error| {
             let message = format!(

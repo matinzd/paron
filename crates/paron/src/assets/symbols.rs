@@ -120,6 +120,7 @@ impl Found<'_> {
                 Some(Set::SpriteAtlas) => (None, part(path.file_stem())),
                 Some(
                     Set::AppIcon
+                    | Set::LaunchImage
                     | Set::Sticker
                     | Set::StickerIcon
                     | Set::StickerPack
