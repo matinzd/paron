@@ -189,7 +189,6 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
     let folder = folder_for_copies(options);
     let _ = fs::remove_dir_all(&folder);
     let command = files_in(options)?;
-    let options = &with_objects_first(options);
     let duplicates = find(options, &folder.join("names"))?;
     let mut contents = BTreeMap::new();
     for Place { path, .. } in duplicates.iter().flat_map(|it| &it.files) {
@@ -270,18 +269,6 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
         name_originals(options, &copies)?;
     }
     Ok(Some((status, said)))
-}
-
-/// The linker of Apple reads the object files before the libraries. The one of LLVM can load a file of a
-/// library for a symbol that an object file after it has.
-fn with_objects_first(options: &[String]) -> Vec<String> {
-    let is_object = |at: &usize| {
-        let before = at.checked_sub(1).map(|it| options[it].as_str());
-        options[*at].ends_with(".o") && !matches!(before, Some("-o" | "-force_load"))
-    };
-    let (objects, others): (Vec<_>, Vec<_>) = (0..options.len()).partition(is_object);
-    let all = objects.into_iter().chain(others);
-    all.map(|at| options[at].clone()).collect()
 }
 
 /// All duplicates, with the names that the files have. Two files in a library can have the same name,
@@ -790,11 +777,13 @@ ld64.lld: error: undefined symbol: _g
         let (main, one, two) = (main.as_str(), one.as_str(), two.as_str());
         let (one_library, two_library) = (one_library.as_str(), two_library.as_str());
         let (program, info, list) = (path("program"), path("info"), path("list"));
+        let lto = path("program_lto.o");
         fs::write(&list, format!("{main}\n{one}\n{two_library}\n")).unwrap();
         let call = |files: &[&str]| {
             let version = ["-platform_version", "ios-simulator", "17.0", "27.2"];
             let start = ["-arch", "arm64", "-dead_strip", "-demangle", "-o", &program];
-            let options = [&start[..], &version, &["-dependency_info", &info], files].concat();
+            let info = ["-dependency_info", &info, "-object_path_lto", &lto];
+            let options = [&start[..], &version, &info, files].concat();
             link_again(&strings(&options)).unwrap()
         };
         // Which of the two functions the program has. The linker removes one that nothing calls, so
@@ -1052,15 +1041,6 @@ ld64.lld: error: undefined symbol: _g
         let said = String::from_utf8(said).unwrap();
         assert_eq!((status, said), (0, warnings(&first, &second)));
         assert_eq!(functions(), [true, false]);
-
-        // The program does not need the first file, because an object file has what is in it.
-        let not_needed = compile("not_needed", "arm64", &source(3, "lost"));
-        let not_needed = library("libnot_needed.a", &[&not_needed, two]);
-        let (status, said) = call(&[&path("main.o"), &not_needed, one]).expect("no error");
-        let said = String::from_utf8(said).unwrap();
-        let expected = warnings(one, &format!("{not_needed}[3](two.o)"));
-        assert_eq!((status, said), (0, expected));
-        assert_eq!(functions(), [false, true]);
 
         // Only the program sees the symbol, and `-x` leaves its name out.
         let hidden = |number: u8, name: &str| {
