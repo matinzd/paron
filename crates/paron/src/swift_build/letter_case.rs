@@ -2,18 +2,18 @@
 //! in `OpenSSL.framework`, and `<endian.h>` is `Endian.h` in the SDK.
 //!
 //! A Mac finds them in any case. On Linux, clang gets a list of them that it reads without the case.
-//! Of the headers in the folders of a project, only the ones that its code names in another case are
-//! in the list.
+//! Of the headers in the folders of a project, only the ones that its code names, and that are there in
+//! another case, are in the list.
 //! The frameworks of the targets themselves need none of this: Swift Build tells clang about their
 //! headers, and that list has no case.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use crate::settings::ResolvedSettings;
+use crate::settings::{ResolvedSettings, matches_pattern};
 
 /// Whether a file of a project is a framework outside the SDK, which code names in the right case
 /// already. CocoaPods writes the whole path of a framework of the SDK.
@@ -39,54 +39,78 @@ pub(super) fn headers_of(sdk: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(headers)
 }
 
-/// The folders in which a target looks for headers, but not the ones that the build fills.
-pub(super) fn header_folders(settings: &ResolvedSettings, build: &[&PathBuf]) -> Vec<PathBuf> {
+/// The folders in which a target looks for headers, but not the ones in the folder of the build.
+pub(super) fn header_folders(settings: &ResolvedSettings, build: &Path) -> Vec<PathBuf> {
+    // As in Swift Build, which gives these folders to clang.
+    const MOST_FOLDERS: usize = 1024;
     let project = Path::new(settings.text("SRCROOT"));
+    let [left_out, wanted] = ["EXCLUDED", "INCLUDED"]
+        .map(|it| settings.list(&format!("{it}_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES")));
+    let is_wanted = |folder: &PathBuf| {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        let is_in = |patterns: &[String]| patterns.iter().any(|it| matches_pattern(it, &name));
+        !folder.starts_with(build) && (!is_in(&left_out) || is_in(&wanted)) && folder.is_dir()
+    };
     let names = ["HEADER_SEARCH_PATHS", "USER_HEADER_SEARCH_PATHS"];
     let mut folders = Vec::new();
     for path in names.into_iter().flat_map(|it| settings.list(it)) {
-        let (path, is_recursive) = match path.strip_suffix("/**") {
-            Some(path) => (path, true),
-            None => (path.as_str(), false),
-        };
-        let folder = project.join(path);
-        if build.iter().any(|it| folder.starts_with(it)) {
+        let recursive = path.strip_suffix("/**");
+        let start = project.join(recursive.unwrap_or(&path));
+        if start.starts_with(build) {
             continue;
         }
-        let mut open = vec![folder];
-        while let Some(folder) = open.pop() {
-            if is_recursive {
-                let entries = fs::read_dir(&folder).into_iter().flatten().flatten();
-                let inner = entries.filter(|it| it.file_type().is_ok_and(|it| it.is_dir()));
-                open.extend(inner.map(|it| it.path()));
-            }
+        if recursive.is_none() {
+            folders.push(start);
+            continue;
+        }
+        let mut open = VecDeque::from([start]);
+        for _ in 0..MOST_FOLDERS {
+            let Some(folder) = open.pop_front() else {
+                break;
+            };
+            let entries = fs::read_dir(&folder).into_iter().flatten().flatten();
+            let mut inner: Vec<_> = entries.map(|it| it.path()).filter(is_wanted).collect();
+            inner.sort();
+            open.extend(inner);
             folders.push(folder);
         }
     }
     folders
 }
 
-/// The headers that these files of a project name in another case. They are next to the file, or in
-/// one of the folders.
-pub(super) fn headers_in_other_case(files: &[PathBuf], folders: &[PathBuf]) -> BTreeSet<PathBuf> {
+/// The headers that these files of a project name and that are there in another case, next to the file
+/// or in one of the folders. Also when there is another one with the right case, because a Mac takes
+/// the first one.
+pub(super) fn headers_in_other_case(files: &[PathBuf], folders: &[PathBuf]) -> Named {
     let mut contents = Contents::default();
-    let mut in_folders = HashMap::<String, Vec<Header>>::new();
-    let mut found = BTreeSet::new();
+    // The folders by the names of what is in them, because most have nothing of what a file names.
+    let mut places = HashMap::<String, Vec<&PathBuf>>::new();
+    for folder in folders {
+        for name in contents.names(folder).keys() {
+            places.entry(name.clone()).or_default().push(folder);
+        }
+    }
+    let mut known = HashSet::new();
+    let mut found = Named::default();
     for file in files {
         // Swift Build says when a file is missing.
         let code = fs::read(file).unwrap_or_default();
         for (is_quoted, name) in String::from_utf8_lossy(&code).lines().filter_map(include) {
-            let mut headers = Vec::new();
             if let Some(folder) = file.parent().filter(|_| is_quoted) {
-                headers.extend(contents.find(folder, name));
+                contents.find(folder, name, &mut found);
             }
-            if !in_folders.contains_key(name) {
-                let all = folders.iter().filter_map(|it| contents.find(it, name));
-                in_folders.insert(name.to_string(), all.collect());
-            }
-            headers.extend(in_folders[name].iter().cloned());
-            if !headers.iter().any(|it| it.is_exact) {
-                found.extend(headers.into_iter().map(|it| it.path));
+            if known.insert(name.to_string()) {
+                let first = name.split('/').next().unwrap_or_default();
+                let folders = match first {
+                    "." | ".." => folders.iter().collect(),
+                    _ => places
+                        .get(&first.to_ascii_lowercase())
+                        .cloned()
+                        .unwrap_or_default(),
+                };
+                for folder in folders {
+                    contents.find(folder, name, &mut found);
+                }
             }
         }
     }
@@ -104,34 +128,57 @@ fn include(line: &str) -> Option<(bool, &str)> {
     }
 }
 
-#[derive(Debug, Clone)]
-struct Header {
-    path: PathBuf,
-    /// Whether the code names it in the right case.
-    is_exact: bool,
+/// What code names in another case.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Named {
+    headers: BTreeSet<PathBuf>,
+    /// The folder of a header, when the code names it in another case too. Then clang looks for the
+    /// other headers in it with that name.
+    folders: BTreeSet<PathBuf>,
 }
 
-/// The names in the folders that were read, by their small letters.
+impl Named {
+    pub(super) fn extend(&mut self, other: Named) {
+        self.headers.extend(other.headers);
+        self.folders.extend(other.folders);
+    }
+}
+
+/// The names in the folders that were read, by their small letters. clang only knows the case of the
+/// letters in ASCII.
 #[derive(Debug, Default)]
 struct Contents(HashMap<PathBuf, HashMap<String, Vec<String>>>);
 
 impl Contents {
-    /// Find a file below a folder in any case. One with the right case comes first.
-    fn find(&mut self, folder: &Path, name: &str) -> Option<Header> {
+    /// Look for a header below a folder, and note it when its name has another case.
+    fn find(&mut self, folder: &Path, name: &str, found: &mut Named) {
         let mut path = folder.to_path_buf();
-        let mut is_exact = true;
+        // Whether the folders in the name have the right case, and all of it.
+        let (mut has_exact_folders, mut is_exact) = (true, true);
         for part in Path::new(name).components() {
+            has_exact_folders = is_exact;
             let Component::Normal(part) = part else {
                 path.push(part);
                 continue;
             };
-            let part = part.to_str()?;
-            let names = self.names(&path).get(&part.to_lowercase())?;
-            let exact = names.iter().find(|it| *it == part);
-            is_exact &= exact.is_some();
-            path.push(exact.or(names.first())?);
+            let part = part.to_string_lossy();
+            let Some(names) = self.names(&path).get(&part.to_ascii_lowercase()) else {
+                return;
+            };
+            if let Some(exact) = names.iter().find(|it| **it == part) {
+                path.push(exact);
+            } else {
+                path.push(&names[0]);
+                is_exact = false;
+            }
         }
-        path.is_file().then_some(Header { path, is_exact })
+        if is_exact || !path.is_file() {
+            return;
+        }
+        if !has_exact_folders {
+            found.folders.extend(path.parent().map(Path::to_path_buf));
+        }
+        found.headers.insert(path);
     }
 
     fn names(&mut self, folder: &Path) -> &HashMap<String, Vec<String>> {
@@ -139,8 +186,15 @@ impl Contents {
             let mut names = HashMap::<_, Vec<_>>::new();
             for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
                 if let Ok(name) = entry.file_name().into_string() {
-                    names.entry(name.to_lowercase()).or_default().push(name);
+                    names
+                        .entry(name.to_ascii_lowercase())
+                        .or_default()
+                        .push(name);
                 }
+            }
+            // A Mac cannot have two of them. Take the same one in each build.
+            for names in names.values_mut() {
+                names.sort();
             }
             self.0.insert(folder.to_path_buf(), names);
         }
@@ -152,13 +206,13 @@ impl Contents {
 /// link phase and of packages, or in a search path of a target, as the ones of CocoaPods. The list
 /// can also name folders that are not there.
 ///
-/// The `named` headers are in their own folders. The `headers` of the SDK are in `folder`, which is only in this list. In their own folder, they
+/// The `named` headers and folders are in their own places. The `headers` of the SDK are in `folder`, which is only in this list. In their own folder, they
 /// would give the modules of the SDK other names, and a cache from an earlier build has the old ones.
 pub(super) fn list<'a>(
     frameworks: impl IntoIterator<Item = &'a str>,
     targets: impl IntoIterator<Item = &'a ResolvedSettings>,
     products: &Path,
-    named: &BTreeSet<PathBuf>,
+    named: &Named,
     headers: &[PathBuf],
     folder: &Path,
 ) -> Value {
@@ -172,18 +226,22 @@ pub(super) fn list<'a>(
         let paths = settings.list("FRAMEWORK_SEARCH_PATHS");
         folders.extend(paths.iter().map(|it| project.join(it)));
     }
+    let entry =
+        |kind: &str, path: &Path| json!({"type": kind, "name": path, "external-contents": path});
+    // The headers first: in a folder of the list, clang wants the right case.
     let named = named
+        .headers
         .iter()
-        .map(|it| json!({"type": "file", "name": it, "external-contents": it}));
+        .map(|it| entry("file", it))
+        .chain(named.folders.iter().map(|it| entry("directory-remap", it)));
     let headers = headers.iter().map(|it| {
         let name = folder.join(it.file_name().unwrap_or_default());
         json!({"type": "file", "name": name, "external-contents": it})
     });
     let frameworks = folders.iter().flat_map(|folder| {
-        names.iter().map(move |name| {
-            let folder = folder.join(format!("{name}.framework"));
-            json!({"type": "directory-remap", "name": folder, "external-contents": folder})
-        })
+        names
+            .iter()
+            .map(move |name| entry("directory-remap", &folder.join(format!("{name}.framework"))))
     });
     let roots: Value = frameworks.chain(named).chain(headers).collect();
     json!({"version": 0, "case-sensitive": "false", "roots": roots})
@@ -219,7 +277,7 @@ mod tests {
             files,
             [&settings],
             Path::new("/dd/Products"),
-            &BTreeSet::new(),
+            &Named::default(),
             &[],
             Path::new("/h"),
         );
@@ -248,7 +306,7 @@ mod tests {
             files,
             [],
             Path::new("/dd/Products"),
-            &BTreeSet::new(),
+            &Named::default(),
             &[],
             Path::new("/h"),
         );
@@ -287,7 +345,7 @@ mod tests {
             ["/a/Motor.framework"],
             [],
             &products,
-            &BTreeSet::new(),
+            &Named::default(),
             &headers,
             &own,
         );
@@ -325,54 +383,110 @@ mod tests {
     fn clang_finds_the_headers_of_a_project() {
         let folder = std::env::temp_dir().join(format!("paron_headers_{}", std::process::id()));
         let (app, public) = (folder.join("App"), folder.join("Pods/Headers/Public"));
+        let (build, other) = (folder.join(".build"), folder.join("Other"));
+        let code = "
+            #import \"nearview.h\"
+              # include <kit/kitButton.h>
+            #import \"Kitview.h\"
+            #import \"Right.h\"
+            #import \"deep.h\"
+            #import \"linked.h\"
+            #import <config.h>
+            #import \"parts/part.h\"
+            #if 0
+            #import \"both.h\"
+            #import \"made.h\"
+            #import \"left.h\"
+            #import <onlynear.h>
+            #import <Lost.h>
+            #endif
+            near a; button b; kit c; right d; deep e; linked f; first g; part h; label i;";
         for (file, text) in [
+            (app.join("main.m"), code),
             (app.join("NearView.h"), "typedef int near;"),
+            (app.join("OnlyNear.h"), ""),
             (app.join("Right.h"), "typedef int right;"),
-            (app.join("deep/er/Deep.h"), "typedef int deep;"),
-            (folder.join("Build/Made.h"), ""),
+            (
+                app.join("Parts/Part.h"),
+                "#import \"Label.h\"\ntypedef int part;",
+            ),
+            (app.join("Parts/Label.h"), "typedef int label;"),
+            (other.join("deep/er/Deep.h"), "typedef int deep;"),
+            (other.join("Left.framework/Left.h"), ""),
+            (folder.join("Links/Linked.h"), "typedef int linked;"),
+            (folder.join("First/Config.h"), "typedef int first;"),
+            (folder.join("Second/config.h"), "typedef int second;"),
+            (build.join("Made.h"), ""),
             (folder.join("Pods/Kit/KitView.h"), "typedef int kit;"),
             (folder.join("Pods/Kit/KitButton.h"), "typedef int button;"),
-            (public.join("Other/RIGHT.h"), "error"),
-            (
-                app.join("main.m"),
-                "#import \"nearview.h\"\n  # include <kit/kitButton.h>\n#import \"Kitview.h\"\n\
-                 #import \"Right.h\"\n#import \"deep.h\"\n#if 0\n#import \"made.h\"\n\
-                 #import <nearview.h>\n#import <Lost.h>\n#endif\n\
-                 near a; button b; kit c; right d; deep e;",
-            ),
         ] {
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(file, text).unwrap();
         }
+        if cfg!(target_os = "linux") {
+            for name in ["Both.h", "both.h"] {
+                fs::write(app.join(name), "").unwrap();
+            }
+        }
         // CocoaPods makes links.
-        std::os::unix::fs::symlink(folder.join("Pods/Kit"), public.join("Kit")).unwrap();
-        let settings = |name: &str, paths: &str| ResolvedSettings {
-            target: "App".to_string(),
-            configuration: "Debug".to_string(),
-            settings: [
-                (name.to_string(), paths.to_string()),
-                ("SRCROOT".to_string(), folder.display().to_string()),
-            ]
-            .into(),
+        fs::create_dir_all(&public).unwrap();
+        for (target, link) in [
+            (folder.join("Pods/Kit"), public.join("Kit")),
+            (folder.join("Links"), other.join("link")),
+            (other.clone(), other.join("loop")),
+            (build.clone(), other.join("made")),
+        ] {
+            std::os::unix::fs::symlink(target, link).unwrap();
+        }
+        let settings = |paths: &[(&str, &str)]| {
+            let root = folder.display().to_string();
+            let paths = [&[("SRCROOT", root.as_str())], paths].concat();
+            let paths = paths.iter().map(|it| (it.0.to_string(), it.1.to_string()));
+            ResolvedSettings {
+                target: "App".to_string(),
+                configuration: "Debug".to_string(),
+                settings: paths.collect(),
+            }
         };
-        let public_paths = "Pods/Headers/Public Pods/Headers/Public/Kit Pods/Headers/Public/Other";
-        let build = folder.join("Build");
-        let folders = [
-            settings("HEADER_SEARCH_PATHS", &format!("Build Lost {public_paths}")),
-            settings("USER_HEADER_SEARCH_PATHS", "App/deep/**"),
-        ];
-        let folders: Vec<_> = folders
-            .iter()
-            .flat_map(|it| header_folders(it, &[&build]))
-            .collect();
+        let public_paths = "Pods/Headers/Public Pods/Headers/Public/Kit";
+        let mut folders = header_folders(
+            &settings(&[(
+                "HEADER_SEARCH_PATHS",
+                &format!(".build Lost {public_paths} First Second"),
+            )]),
+            &build,
+        );
+        folders.extend(header_folders(
+            &settings(&[
+                ("USER_HEADER_SEARCH_PATHS", "Other/** .build/**"),
+                (
+                    "EXCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES",
+                    "*.framework loop made",
+                ),
+            ]),
+            &build,
+        ));
         let named = headers_in_other_case(&[app.join("main.m"), app.join("Lost.m")], &folders);
-        let expected = [
+        let headers = [
             app.join("NearView.h"),
-            app.join("deep/er/Deep.h"),
+            app.join("Parts/Part.h"),
+            folder.join("First/Config.h"),
+            other.join("deep/er/Deep.h"),
+            other.join("link/Linked.h"),
             public.join("Kit/KitButton.h"),
             public.join("Kit/KitView.h"),
         ];
-        assert_eq!(named, expected.into());
+        let expected = Named {
+            headers: headers.into(),
+            folders: [app.join("Parts"), public.join("Kit")].into(),
+        };
+        assert_eq!(named, expected);
+
+        // Folders that hold each other come to an end, and the build is not a part of it.
+        let all = header_folders(&settings(&[("HEADER_SEARCH_PATHS", "./**")]), &build);
+        assert!(all.contains(&other.join("loop/loop")));
+        assert!(all.len() <= 1024);
+        assert!(all.iter().all(|it| !it.starts_with(&build)));
 
         let list = list([], [], &build, &named, &[], &folder);
         let file = folder.join("list.json");
@@ -388,7 +502,8 @@ mod tests {
         assert!(output.status.success(), "{output:?}");
         // The same warnings as on a Mac.
         let warnings = String::from_utf8(output.stderr).unwrap();
-        assert_eq!(warnings.matches("non-portable path to file").count(), 4);
+        let count = warnings.matches("non-portable path to file").count();
+        assert_eq!(count, 7, "{warnings}");
         fs::remove_dir_all(&folder).unwrap();
     }
 

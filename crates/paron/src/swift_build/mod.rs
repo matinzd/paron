@@ -263,13 +263,12 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let headers = letter_case::headers_of(&root)
             .map_err(|error| format!("{}: {error}", root.display()))?;
         let folder = platform.join("headers");
-        let build = [&folders.products, &folders.intermediates];
-        let mut named = BTreeSet::new();
+        let mut named = letter_case::Named::default();
         for (project, files) in c_files(&description.objects) {
             let own = settings_of_used.clone();
             let own = own.filter(|it| Path::new(it.text("SRCROOT")) == project);
             let folders: BTreeSet<_> = own
-                .flat_map(|it| letter_case::header_folders(it, &build))
+                .flat_map(|it| letter_case::header_folders(it, request.derived_data))
                 .collect();
             let folders: Vec<_> = folders.into_iter().collect();
             named.extend(letter_case::headers_in_other_case(&files, &folders));

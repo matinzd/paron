@@ -376,7 +376,8 @@ its defaults too. On a Mac, it is Xcode that shows them.
   that a project names are found in any case, and so is the folder that a downloaded Swift package
   names for a target. `#import "view.h"` in C, C++ or Objective-C finds `View.h` next to the file and
   in the search paths of the targets, with the same warning as on a Mac. It does not find it in the
-  code of a Swift package, in a file that no project names, or when the build makes `View.h`.
+  code of a Swift package, in a file that no project names, when the build makes `View.h`, or when
+  the letter is not one of A to Z.
   Frameworks are found in any case too:
   `#import <openssl/ssl.h>` finds `OpenSSL.framework`. In an XCFramework, the
   framework must have the name of the XCFramework for that. `#include <endian.h>` finds `Endian.h` of
