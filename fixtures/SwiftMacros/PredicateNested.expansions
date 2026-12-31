@@ -1,0 +1,49 @@
+@__swiftmacro_1m0026PredicateNestedswift_DsAGgfMX4_8_9PredicatefMf_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_Conjunction(
+        lhs: PredicateExpressions.Foundation::build_evaluate(
+            PredicateExpressions.Foundation::build_Arg(one),
+            PredicateExpressions.Foundation::build_Arg($0)
+        ),
+        rhs: PredicateExpressions.Foundation::build_Comparison(
+            lhs: PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg($0),
+                keyPath: \.a
+            ),
+            rhs: PredicateExpressions.Foundation::build_Arg(1),
+            op: .greaterThan
+        )
+    )
+})
+------------------------------
+@__swiftmacro_1m0026PredicateNestedswift_DsAGgfMX5_8_9PredicatefMf0_.swift
+------------------------------
+Foundation.Predicate<P>({ p in
+    PredicateExpressions.Foundation::build_contains(
+        PredicateExpressions.Foundation::build_KeyPath(
+            root: PredicateExpressions.Foundation::build_Arg(p),
+            keyPath: \.b
+        )
+    ) {
+        PredicateExpressions.Foundation::build_evaluate(
+            PredicateExpressions.Foundation::build_Arg(two),
+            PredicateExpressions.Foundation::build_Arg(p),
+            PredicateExpressions.Foundation::build_Arg($0)
+        )
+    }
+})
+------------------------------
+@__swiftmacro_1m0026PredicateNestedswift_DsAGgfMX6_8_10ExpressionfMf_.swift
+------------------------------
+Foundation.Expression<P, Int>({
+    PredicateExpressions.Foundation::build_Arithmetic(
+        lhs: PredicateExpressions.Foundation::build_evaluate(
+            PredicateExpressions.Foundation::build_Arg(sum),
+            PredicateExpressions.Foundation::build_Arg($0)
+        ),
+        rhs: PredicateExpressions.Foundation::build_Arg(1),
+        op: .add
+    )
+})
+------------------------------
