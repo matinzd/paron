@@ -175,8 +175,10 @@ impl Contents {
             }
         }
         if let Some(header) = others.pop_if(|it| it.is_file()) {
-            // The one above too, for a header there that this one names with `..`.
+            // The one above too, for a header there that this one names with `..`. clang crashes when
+            // the list has the root.
             let above = others.first().and_then(|it| it.parent());
+            let above = above.filter(|it| it.parent().is_some());
             found.folders.extend(above.map(Path::to_path_buf));
             found.folders.extend(others);
             found.headers.insert(header);
@@ -525,6 +527,27 @@ mod tests {
         let warnings = String::from_utf8(output.stderr).unwrap();
         let count = warnings.matches("non-portable path to file").count();
         assert_eq!(count, 7, "{warnings}");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn the_root_is_not_in_the_list() {
+        let folder = std::env::temp_dir().join(format!("paron_root_{}", std::process::id()));
+        let folder = folder.canonicalize().unwrap_or(folder);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a.h"), "").unwrap();
+        let header = folder.join("a.h").display().to_string();
+        let (top, rest) = header[1..].split_once('/').unwrap();
+        let name = format!("/{}/{rest}", top.to_uppercase());
+        let mut found = Named::default();
+        Contents::default().find(&folder, &name, &mut found);
+        assert_eq!(found.headers, BTreeSet::from([folder.join("a.h")]));
+        assert!(found.folders.contains(&folder), "{:?}", found.folders);
+        assert!(
+            !found.folders.contains(Path::new("/")),
+            "{:?}",
+            found.folders
+        );
         fs::remove_dir_all(&folder).unwrap();
     }
 
