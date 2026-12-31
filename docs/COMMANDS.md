@@ -50,7 +50,7 @@ Apple's `xcodebuild` does not have these. On a Mac, only `--team` and `--ipa` wo
 
 | Option | What it does |
 | --- | --- |
-| `--sdk-root <path>` | The SDK folder. It wins over `IPHONEOS_SDK` |
+| `--sdk-root <path>` | The SDK folder. It wins over `IPHONEOS_SDK`. A folder that is not an SDK stops the build |
 | `--identity <p12>[:password]` | The certificate and key to sign with |
 | `--certificate-chain <pem>` | The certificates that issued yours |
 | `--profile <file>` | The provisioning profile |
@@ -76,7 +76,7 @@ They are the codes of `xcodebuild`.
 | Variable | What it does |
 | --- | --- |
 | `DEVELOPER_DIR` | On a Mac, the `Contents/Developer` folder of the Xcode to use, as with the tools of Apple |
-| `IPHONEOS_SDK` | The SDK for devices, in place of the one that `paron sdk install` installed |
+| `IPHONEOS_SDK` | The SDK for devices, in place of the one that `paron sdk install` installed. A folder that is not an SDK stops the build |
 | `IPHONESIMULATOR_SDK` | The same for the simulator |
 | `PARON_IDENTITY` | The same as `--identity` |
 | `PARON_LD64_LLD` | On Linux, the folder with the `ld64.lld` to use |

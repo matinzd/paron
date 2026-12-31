@@ -158,8 +158,12 @@ fn a_script_links_a_program_for_this_mac() {
 #[test]
 fn a_script_compiles_for_the_sdk_that_it_names() {
     let sdks = [
-        ("iphoneos", IosSdk::discover(None), 2),
-        ("iphonesimulator", IosSdk::discover_simulator(None), 7),
+        ("iphoneos", IosSdk::discover(None).unwrap(), 2),
+        (
+            "iphonesimulator",
+            IosSdk::discover_simulator(None).unwrap(),
+            7,
+        ),
     ];
     let (bin, work) = tools("compile");
     let run = |tool: &Path, args: &[&str]| {
@@ -190,7 +194,7 @@ fn a_script_compiles_for_the_sdk_that_it_names() {
         xcrun(&["--sdk", name, "clang++", "a.cpp", "-o", "b"]);
         assert_eq!(system_of(&work.join("b")), system, "{name}");
     }
-    if IosSdk::discover_simulator(None).is_some() && has_linker() {
+    if IosSdk::discover_simulator(None).unwrap().is_some() && has_linker() {
         // clang calls `lipo` for two of them.
         let line = "--sdk iphonesimulator clang -arch arm64 -arch x86_64 -dynamiclib a.c -o c";
         xcrun(&line.split(' ').collect::<Vec<_>>());
@@ -209,7 +213,8 @@ fn a_script_compiles_for_the_sdk_that_it_names() {
 #[test]
 fn a_script_reads_the_version_of_xcode() {
     let xcode = IosSdk::discover(None)
-        .or_else(|| IosSdk::discover_simulator(None))
+        .unwrap()
+        .or_else(|| IosSdk::discover_simulator(None).unwrap())
         .and_then(|it| it.xcode);
     let Some(xcode) = xcode else {
         eprintln!("skipping: no SDK that says from which Xcode it is");

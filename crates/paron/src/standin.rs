@@ -231,7 +231,17 @@ pub fn run_cli(tool: &str, args: &[String]) -> i32 {
 /// one where the SDK comes from.
 fn xcodebuild(args: &[String]) -> i32 {
     if args == ["-version"] {
-        let sdk = IosSdk::discover(None).or_else(|| IosSdk::discover_simulator(None));
+        let sdk = match IosSdk::discover(None) {
+            Ok(None) => IosSdk::discover_simulator(None),
+            found => found,
+        };
+        let sdk = match sdk {
+            Ok(sdk) => sdk,
+            Err(error) => {
+                eprintln!("xcodebuild: error: {error}");
+                return 70;
+            }
+        };
         let Some(xcode) = sdk.and_then(|it| it.xcode) else {
             eprintln!(
                 "xcodebuild: error: there is no SDK that says from which Xcode it is. An SDK from \

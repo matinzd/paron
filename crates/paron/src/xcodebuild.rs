@@ -794,6 +794,7 @@ fn settings_of_target(
         "iphonesimulator" => IosSdk::discover_simulator(root),
         _ => IosSdk::discover(root),
     };
+    let found = found.map_err(|error| Failure(error, EXIT_FAILED))?;
     let folder = format!("{configuration}-{sdk}");
     let made = absolute(&build_dir)?.join("Build");
     let folders = Folders::new(&made, invocation.archive_name(target));
@@ -894,8 +895,8 @@ fn is_signed(
     let is_allowed = |(_, target): &(PathBuf, String)| {
         let target_object = project.target(target);
         target_object.is_some_and(|it| it.isa == "PBXNativeTarget")
-            && settings_of_target(project, invocation, target, false)
-                .is_ok_and(|(it, _)| it.non_empty("CODE_SIGNING_ALLOWED") != Some("NO"))
+            && !settings_of_target(project, invocation, target, false)
+                .is_ok_and(|(it, _)| it.non_empty("CODE_SIGNING_ALLOWED") == Some("NO"))
     };
     !crate::swift_build::has_empty_identity(request.settings)
         && request.targets.iter().any(is_allowed)

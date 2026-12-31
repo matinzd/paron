@@ -156,7 +156,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         Ok::<_, String>(path)
     };
 
-    let sdk = sdk_of(request, request.simulator).ok_or(
+    let sdk = sdk_of(request, request.simulator)?.ok_or(
         "no iOS SDK found. Install it with `paron sdk install`, pass --sdk-root, or set \
          IPHONEOS_SDK or, for the simulator, IPHONESIMULATOR_SDK",
     )?;
@@ -308,7 +308,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     }
 
     // Most projects name the SDK for devices. It has to be there too, or the setting changes.
-    let other = sdk_of(request, !request.simulator);
+    let other = sdk_of(request, !request.simulator)?;
     if other.is_none() {
         if let Some(program) = program_for_this_computer(&description.objects, &guids) {
             let missing = match request.simulator {
@@ -444,7 +444,7 @@ fn name_of_sdk(request: &Request) -> &'static str {
     }
 }
 
-fn sdk_of(request: &Request, simulator: bool) -> Option<IosSdk> {
+fn sdk_of(request: &Request, simulator: bool) -> Result<Option<IosSdk>, String> {
     let named = request.sdk_root.filter(|_| simulator == request.simulator);
     if simulator {
         IosSdk::discover_simulator(named)

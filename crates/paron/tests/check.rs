@@ -23,8 +23,9 @@ fn check(arguments: &[&str]) -> (Option<i32>, String, String) {
         .arg("check")
         .args(arguments)
         .env("PARON_SWIFT_BUILD", "/nowhere")
-        .env("IPHONEOS_SDK", "/nowhere")
-        .env("IPHONESIMULATOR_SDK", "/nowhere")
+        .env("XDG_DATA_HOME", "/nowhere")
+        .env_remove("IPHONEOS_SDK")
+        .env_remove("IPHONESIMULATOR_SDK")
         .output()
         .expect("runs");
     let text = |bytes| String::from_utf8(bytes).unwrap();

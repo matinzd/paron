@@ -50,7 +50,10 @@ pub fn run() -> Vec<Check> {
 
     let path = std::env::var_os("PATH").unwrap_or_default();
     let sdk = crate::ios::IosSdk::discover(None);
-    let swift = sdk.as_ref().and_then(crate::ios::SwiftToolchain::for_sdk);
+    let swift = match &sdk {
+        Ok(Some(sdk)) => crate::ios::SwiftToolchain::for_sdk(sdk),
+        _ => None,
+    };
 
     // The C compiler and the Swift compiler.
     checks.push(match find_program("clang", &path) {
@@ -94,7 +97,7 @@ pub fn run() -> Vec<Check> {
 
     // The SDK.
     match &sdk {
-        Some(sdk) => {
+        Ok(Some(sdk)) => {
             checks.push(Check::pass(
                 "iOS SDK",
                 format!("{} ({})", sdk.name, sdk.root.display()),
@@ -118,7 +121,11 @@ pub fn run() -> Vec<Check> {
                 )),
             }
         }
-        None => {
+        Err(error) => {
+            checks.push(Check::fail("iOS SDK", error));
+            checks.push(Check::fail("Swift modules", "needs an SDK"));
+        }
+        Ok(None) => {
             checks.push(Check::fail(
                 "iOS SDK",
                 if cfg!(target_os = "macos") {

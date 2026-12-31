@@ -18,8 +18,10 @@ fn is_ready() -> bool {
     let paron = Path::new(env!("CARGO_BIN_EXE_paron")).parent().unwrap();
     let chosen = std::env::var_os("PARON_SWIFT_BUILD").filter(|it| !it.is_empty());
     let folder = chosen.map_or_else(|| paron.join("../lib/paron/swift-build"), PathBuf::from);
-    let ready =
-        folder.join("swbuild").is_file() && paron::ios::IosSdk::discover_simulator(None).is_some();
+    let ready = folder.join("swbuild").is_file()
+        && paron::ios::IosSdk::discover_simulator(None)
+            .unwrap()
+            .is_some();
     if !ready {
         eprintln!("skipping: no Swift Build, or no SDK of the simulator");
     }
@@ -84,8 +86,10 @@ fn sort(value: &mut Plist) {
 /// Xcode makes the list on a Mac, where `paron` calls it, and Swift Build on Linux.
 #[test]
 fn an_app_has_the_files_that_xcode_gives_it() {
-    let has_xcode =
-        cfg!(target_os = "macos") && paron::ios::IosSdk::discover_simulator(None).is_some();
+    let has_xcode = cfg!(target_os = "macos")
+        && paron::ios::IosSdk::discover_simulator(None)
+            .unwrap()
+            .is_some();
     if !has_xcode && !is_ready() {
         return;
     }
@@ -305,8 +309,10 @@ fn a_lost_target_of_another_project_stops_only_the_target_that_needs_it() {
 /// the pod into the other. Xcode makes the lists on a Mac.
 #[test]
 fn the_scripts_of_cocoapods_fill_an_app() {
-    let has_xcode =
-        cfg!(target_os = "macos") && paron::ios::IosSdk::discover_simulator(None).is_some();
+    let has_xcode = cfg!(target_os = "macos")
+        && paron::ios::IosSdk::discover_simulator(None)
+            .unwrap()
+            .is_some();
     if !has_xcode && !is_ready() {
         return;
     }
@@ -914,7 +920,7 @@ fn with_engine(script: &str, folder: &Path) -> Command {
 #[cfg(unix)]
 #[test]
 fn the_scripts_of_a_scheme_know_how_the_build_ended() {
-    let sdk = paron::ios::IosSdk::discover_simulator(None);
+    let sdk = paron::ios::IosSdk::discover_simulator(None).unwrap();
     let swift = paron::swift::Toolchain::default();
     if sdk.is_none_or(|sdk| paron::swift::check_version(&swift, &sdk).is_err()) {
         eprintln!("skipping: no SDK of the simulator, or no Swift that reads it");
@@ -1461,7 +1467,7 @@ fn the_scripts_of_an_archive_change_the_app_and_get_the_archive() {
 
 #[test]
 fn an_archive_has_an_extension_with_its_own_entitlements() {
-    if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
+    if !is_ready() || paron::ios::IosSdk::discover(None).unwrap().is_none() {
         return;
     }
     let out = temporary("archive");
@@ -1537,7 +1543,7 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
 /// with the certificate.
 #[test]
 fn a_pod_in_an_app_for_a_device_is_signed_with_the_certificate() {
-    if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
+    if !is_ready() || paron::ios::IosSdk::discover(None).unwrap().is_none() {
         return;
     }
     let folder = temporary("signed_pods");
@@ -1562,7 +1568,7 @@ fn a_pod_in_an_app_for_a_device_is_signed_with_the_certificate() {
 /// app with the certificate. The two static ones are in the program.
 #[test]
 fn the_binary_targets_of_a_package_are_in_an_app_for_a_device() {
-    if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
+    if !is_ready() || paron::ios::IosSdk::discover(None).unwrap().is_none() {
         return;
     }
     let folder = temporary("binary_targets");
@@ -1665,7 +1671,7 @@ fn a_pod_whose_files_are_missing_stops_the_build() {
 
 #[test]
 fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
-    let sdk = paron::ios::IosSdk::discover_simulator(None);
+    let sdk = paron::ios::IosSdk::discover_simulator(None).unwrap();
     let libraries = sdk.map(|it| it.root.join("../../Library/Frameworks/XCTest.framework"));
     if !is_ready() || !libraries.is_some_and(|it| it.is_dir()) {
         eprintln!("skipping: no XCTest beside the SDK");
