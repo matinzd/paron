@@ -455,7 +455,7 @@ impl PbxProject {
                 assignments.push(key, &value, config_name, scope);
             }
         }
-        let developer_dir = developer_directory().unwrap_or_default();
+        let developer_dir = crate::ios::developer_directory().unwrap_or_default();
         for (key, value) in [
             ("TARGET_NAME", name.as_str()),
             ("PROJECT_NAME", &self.name),
@@ -519,24 +519,6 @@ pub(crate) fn files_in_other_case(
 pub(crate) fn other_name(written: &Path, found: &Path) -> Option<String> {
     let name = written.file_name()?;
     (found.file_name() != Some(name)).then(|| name.to_string_lossy().into_owned())
-}
-
-/// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`.
-fn developer_directory() -> Option<String> {
-    if let Ok(dir) = std::env::var("DEVELOPER_DIR")
-        && !dir.is_empty()
-    {
-        return Some(dir);
-    }
-    let output = std::process::Command::new("xcode-select")
-        .arg("-p")
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if text.is_empty() { None } else { Some(text) }
 }
 
 #[derive(Debug)]

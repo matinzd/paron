@@ -149,17 +149,42 @@ impl IosSdk {
             let sdk = Self::open(Path::new(&root)).map(Some);
             return sdk.map_err(|error| format!("{variable}: {error}"));
         }
-        let of_xcode = ["Xcode", "Xcode-beta"].map(|app| {
-            let developer = format!("/Applications/{app}.app/Contents/Developer");
+        let others = ["Xcode", "Xcode-beta"];
+        let others = others.map(|app| format!("/Applications/{app}.app/Contents/Developer"));
+        let of_xcode = developer_directory().into_iter().chain(others);
+        let of_xcode = of_xcode.map(|developer| {
             format!("{developer}/Platforms/{platform}.platform/Developer/SDKs/{platform}.sdk")
                 .into()
         });
         of_xcode
-            .into_iter()
             .chain(installed_sdks().map(|folder| folder.join(format!("{platform}.sdk"))))
             .find_map(|path: PathBuf| Self::open_if_there(&path).transpose())
             .transpose()
     }
+}
+
+/// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`. As with the tools of Apple,
+/// the variable can also name the app.
+pub fn developer_directory() -> Option<String> {
+    if let Ok(dir) = std::env::var("DEVELOPER_DIR")
+        && !dir.is_empty()
+    {
+        let of_app = format!("{dir}/Contents/Developer");
+        return Some(if Path::new(&of_app).is_dir() {
+            of_app
+        } else {
+            dir
+        });
+    }
+    let output = std::process::Command::new("xcode-select")
+        .arg("-p")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if text.is_empty() { None } else { Some(text) }
 }
 
 /// Where `paron sdk install` puts the SDKs: `$XDG_DATA_HOME/paron/sdks`, or the same in

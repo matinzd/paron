@@ -160,17 +160,7 @@ fn run_test_command(args: &[String]) -> i32 {
         return 1;
     }
 
-    let developer_dir = std::env::var("DEVELOPER_DIR")
-        .ok()
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::process::Command::new("xcode-select")
-                .arg("-p")
-                .output()
-                .ok()
-                .map(|out| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
-        });
-    let Some(developer_dir) = developer_dir else {
+    let Some(developer_dir) = paron::ios::developer_directory().map(PathBuf::from) else {
         eprintln!("paron test: cannot find the developer directory (set DEVELOPER_DIR)");
         return 1;
     };
