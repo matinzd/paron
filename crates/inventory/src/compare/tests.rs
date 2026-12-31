@@ -335,3 +335,27 @@ fn an_icon_can_differ_by_rounding() {
         assert_eq!(compare_icons(&one, &two), Ok(None), "{alpha}");
     }
 }
+
+/// An app without a line in the list would not be built again, and nobody would see it.
+#[test]
+fn each_real_app_has_an_expected_result() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../real-apps");
+    let files = std::fs::read_dir(&folder).unwrap();
+    let files = files.map(|it| it.unwrap().path());
+    let scripts = files.filter(|it| it.extension().is_some_and(|it| it == "sh"));
+    let names = scripts.map(|it| it.file_stem().unwrap().to_string_lossy().into_owned());
+    let mut names: Vec<_> = names.filter(|it| it != "steps").collect();
+    names.sort();
+
+    let list = std::fs::read_to_string(folder.join("expected.tsv")).unwrap();
+    let lines = list.lines().filter(|it| !it.starts_with('#'));
+    let mut expected = Vec::new();
+    for line in lines {
+        match line.split('\t').collect::<Vec<_>>()[..] {
+            [name, "builds"] | [name, "stops", _] => expected.push(name.to_string()),
+            _ => panic!("not `builds`, or `stops` and why: {line}"),
+        }
+    }
+    expected.sort();
+    assert_eq!(names, expected);
+}

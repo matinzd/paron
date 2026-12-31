@@ -1,0 +1,41 @@
+# The apps of scripts/build-real-apps.sh: the name, whether it builds, and why it stops.
+ActualBudget	builds
+Audiobookshelf	builds
+Bark	builds
+Bluesky	builds
+BlueWallet	builds
+BookPlayer	builds
+Chatwoot	builds
+Clendar	builds
+Delta	builds
+Element	builds
+Fresh	builds
+FreshExpo	builds
+IceCubes	stops	It needs macros of Apple that are only for a Mac
+iNaturalist	builds
+JitsiMeet	builds
+Joplin	builds
+KeePassium	stops	CoreNFC in an app extension
+Mastodon	builds
+Mattermost	builds
+Neocom	builds
+Nextcloud	builds
+NextcloudTalk	builds
+NMFearth	builds
+Notesnook	builds
+OpenEdX	stops	SwiftGen is a program for a Mac, and Xcode 27.2 refuses its code too
+Phonetic	builds
+Pixy	builds
+PocketCasts	stops	SwiftGen is a program for a Mac
+RocketChat	builds
+Seafile	builds
+Sill	builds
+Simplenote	stops	The oldest format of a data model
+StandardNotes	stops	Xcode 27.2 refuses it too
+Swiftfin	builds
+SwiftHub	builds
+Thunderbird	builds
+Tinode	builds
+UnstoppableWallet	builds
+VLC	builds
+Wikipedia	stops	It needs macros of Apple that are only for a Mac

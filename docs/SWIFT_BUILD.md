@@ -513,6 +513,32 @@ Sometimes a script does not start (`Text file busy`), because its file is still 
 another program that Swift Build starts at the same moment. The next build goes on where that one
 stopped, so `paron` starts Swift Build once more, with a warning.
 
+### Build them again
+
+[`scripts/build-real-apps.sh`](../scripts/build-real-apps.sh) builds the apps of the folder
+[`real-apps`](../real-apps) on Linux, each in a container of its own, and compares the result with
+[`expected.tsv`](../real-apps/expected.tsv). It is an error when an app stops that has built before.
+When an app builds that has stopped before, the list has to change. The folder for the results gets
+the logs and the apps.
+
+This runs the scripts of these projects and of all their packages. So give them a virtual machine that
+sees no folder and no key of your computer. On a Mac with [Colima](https://github.com/abiosoft/colima):
+
+```sh
+colima start -p paron-apps --activate=false --vm-type vz --cpu 4 --memory 8 --disk 60 \
+    --mount none --ssh-agent=false --ssh-config=false
+export DOCKER_CONTEXT=colima-paron-apps
+docker volume create sdk
+docker build -f docker/Dockerfile.linux-build -t paron-linux .
+docker run --rm -i -v sdk:/root/.local/share/paron paron-linux sh -c \
+    'cat >/tmp/sdk.tar.gz && target/release/paron sdk install /tmp/sdk.tar.gz' <ios-sdk-27.2.tar.gz
+scripts/build-real-apps.sh target/real-apps          # all of the list, for many hours
+scripts/build-real-apps.sh target/real-apps Bark     # only one
+```
+
+[`SDK.md`](SDK.md) says how to make the archive with the SDK. At the end, `colima delete -p paron-apps
+--data` removes the virtual machine with all that is in it.
+
 ## What it costs
 
 * Swift Build is 8.5 MB to download, and 49 MB on the disk.
