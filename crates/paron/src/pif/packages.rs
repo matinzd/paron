@@ -14,7 +14,9 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::{Member, text};
 use crate::formats::plist::Plist;
-use crate::pbxproj::{PbxObject, is_swift_package, list_folder, plist_to_setting_string};
+use crate::pbxproj::{
+    PbxObject, PbxProject, is_swift_package, list_folder, plist_to_setting_string,
+};
 use crate::settings::{on_disk, standardized};
 
 /// The folder of the package that depends on all the others. No other package may have the
@@ -239,14 +241,14 @@ pub(super) fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String
 }
 
 /// Whether a target needs a product of a package that is no plug-in.
+pub(crate) fn uses_packages(project: &PbxProject) -> bool {
+    let products = project.objects_of_type("XCSwiftPackageProductDependency");
+    let mut names = products.iter().map(|it| text(it, "productName"));
+    names.any(|it| !it.starts_with(PLUG_IN))
+}
+
 pub(super) fn are_needed(members: &[Member]) -> bool {
-    members.iter().any(|it| {
-        let products = it
-            .project
-            .objects_of_type("XCSwiftPackageProductDependency");
-        let mut names = products.iter().map(|it| text(it, "productName"));
-        names.any(|it| !it.starts_with(PLUG_IN))
-    })
+    members.iter().any(|it| uses_packages(&it.project))
 }
 
 /// Get the packages of a workspace into the folder `place`, and describe them. `resolved` is
@@ -508,7 +510,6 @@ let text = \"os(Linux)\"
         assert_eq!(fs::read_to_string(&file).unwrap(), expected);
         fs::remove_dir_all(&folder).unwrap();
     }
-    use crate::pbxproj::PbxProject;
 
     #[test]
     fn the_manifest_has_the_versions_of_the_project() {

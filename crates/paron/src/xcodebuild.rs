@@ -323,6 +323,11 @@ impl Invocation {
         crate::scheme::load(self.scheme_folder(), self.scheme.as_deref()?)
     }
 
+    /// A target is stronger than a scheme.
+    fn builds_scheme(&self) -> bool {
+        self.scheme.is_some() && self.target.is_none()
+    }
+
     /// The name of the folder for an archive: the scheme, or else the target.
     fn archive_name<'a>(&'a self, target: &'a str) -> Option<&'a str> {
         let is_archive = self.action == Action::Archive;
@@ -556,26 +561,63 @@ fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<Strin
 }
 
 /// The configuration to build: `-configuration`, or the one that the scheme has for the action, or
-/// the default of the project.
+/// the default of the project. Xcode also takes the default for a name that the project does not have.
 fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
-    if let Some(name) = &invocation.configuration {
-        return name.clone();
-    }
-    let archive = invocation.action == Action::Archive;
-    let scheme = invocation.scheme.as_deref();
-    let from_scheme = scheme.filter(|_| invocation.target.is_none()).map(|_| {
-        let scheme = invocation.scheme().unwrap_or_default();
-        // The other names are what Xcode takes when a scheme does not say, or has no file.
-        if archive {
-            scheme.archive_configuration.unwrap_or("Release".into())
-        } else {
-            scheme.launch_configuration.unwrap_or("Debug".into())
-        }
+    // What Xcode takes when a scheme does not say, or has no file.
+    let usual = match invocation.action {
+        Action::Archive => "Release",
+        _ => "Debug",
+    };
+    let of_scheme = invocation.builds_scheme().then(|| {
+        let name = configuration_of_scheme(invocation);
+        name.unwrap_or_else(|| usual.to_string())
     });
-    from_scheme
-        .filter(|name| project.configuration_names().contains(name))
-        .or_else(|| project.default_configuration())
-        .unwrap_or_else(|| "Debug".to_string())
+    let named = invocation.configuration.clone().or(of_scheme);
+    let chosen = project.configuration_for(named.as_deref());
+    chosen.or(named).unwrap_or_else(|| "Debug".to_string())
+}
+
+/// The configuration that the file of the scheme names for the action.
+fn configuration_of_scheme(invocation: &Invocation) -> Option<String> {
+    let scheme = invocation.scheme().unwrap_or_default();
+    match invocation.action {
+        Action::Archive => scheme.archive_configuration,
+        _ => scheme.launch_configuration,
+    }
+}
+
+/// The name that Xcode gives to its engine for all projects of the build. With a scheme, it is a
+/// name that the project can be without. With a target there is none then, or when nobody named one.
+fn named_configuration(project: &PbxProject, invocation: &Invocation) -> Option<String> {
+    let named = invocation.configuration.clone();
+    if invocation.builds_scheme() {
+        let named = named.or_else(|| configuration_of_scheme(invocation));
+        Some(named.unwrap_or_else(|| configuration_of(project, invocation)))
+    } else {
+        named.filter(|name| project.configuration_names().contains(name))
+    }
+}
+
+/// What to say when the project does not have the configuration of the command line, and when its
+/// packages go to another folder than its own products.
+fn configuration_warnings(project: &PbxProject, invocation: &Invocation) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let used = configuration_of(project, invocation);
+    let name = &project.name;
+    if let Some(given) = invocation.configuration.as_ref().filter(|it| **it != used) {
+        warnings.push(format!(
+            "the project {name} has no configuration '{given}', so this takes its default, '{used}'"
+        ));
+    }
+    // Packages take the name of the build, and are built as `Release` when it has none.
+    let of_packages = named_configuration(project, invocation).unwrap_or("Release".into());
+    if of_packages != used && crate::pif::uses_packages(project) {
+        warnings.push(format!(
+            "this builds the packages of {name} as '{of_packages}' and its targets as '{used}', so a \
+             target may not find a package; '-configuration {used}' is for both"
+        ));
+    }
+    warnings
 }
 
 /// Read the project of the invocation. Returns its file too.
@@ -673,6 +715,12 @@ pub fn run(args: &[String]) -> i32 {
             println!("    {name} = {value}");
         }
         println!();
+    }
+
+    if is_of_build {
+        for warning in configuration_warnings(&project, &invocation) {
+            eprintln!("paron: warning: {warning}");
+        }
     }
 
     match invocation.action {
@@ -1180,6 +1228,7 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
     invocation.open_container()?;
     let (_, project) = open_project(&invocation)?;
     let mut warnings = scheme_warnings(&invocation);
+    warnings.extend(configuration_warnings(&project, &invocation));
     let scripts = [
         scripts::of_build(&project, &invocation)?,
         scripts::of_archive(&project, &invocation)?,
@@ -1262,6 +1311,7 @@ fn with_request<T>(
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let targets = targets_of(project, invocation)?;
     let configuration = &configuration_of(project, invocation);
+    let named_configuration = named_configuration(project, invocation);
     let settings = settings_of_build(project, invocation, &targets)?;
     let setting = |name| settings.as_ref().and_then(|it| it.non_empty(name));
     let sdk = sdk_of_build(invocation, settings.as_ref())?;
@@ -1279,6 +1329,7 @@ fn with_request<T>(
         },
         targets: &targets,
         configuration,
+        named_configuration: named_configuration.as_deref(),
         simulator,
         sdk_root: invocation.sdk_root.as_deref(),
         deployment_target: setting("IPHONEOS_DEPLOYMENT_TARGET"),
@@ -1709,8 +1760,61 @@ mod tests {
                 archive,
                 "{names:?} {default}"
             );
-            assert_eq!(chosen(&["-configuration", "Own"]), "Own");
+            for how in ["-target", "-scheme"] {
+                let own = [how, "App", "-configuration", names[1]];
+                assert_eq!(chosen(&own), names[1]);
+                // Another case of the letters is another name.
+                for unknown in ["Own", &names[1].to_lowercase()] {
+                    let unknown = [how, "App", "-configuration", unknown];
+                    assert_eq!(chosen(&unknown), target, "{names:?} {default}");
+                }
+            }
         }
+    }
+
+    /// Measured with builds of Xcode 27.2, by the folders and settings of a library and of packages.
+    #[test]
+    fn a_target_passes_no_unknown_configuration_to_the_other_projects() {
+        let project = |default: &str, product: &str| {
+            let text = format!(
+                "{{ objects = {{
+                    P = {{ isa = PBXProject; buildConfigurationList = L; }};
+                    K = {{ isa = XCSwiftPackageProductDependency; productName = {product}; }};
+                    L = {{ isa = XCConfigurationList; buildConfigurations = (A, B); }};
+                    A = {{ isa = XCBuildConfiguration; name = DebugProd; }};
+                    B = {{ isa = XCBuildConfiguration; name = {default}; }};
+                }}; rootObject = P; }}"
+            );
+            PbxProject::parse(text.as_bytes()).unwrap()
+        };
+        let invocation = |how: &str, name: Option<&str>| {
+            let mut list = vec!["-project", "/nonexistent/App.xcodeproj", how, "App"];
+            list.extend(name.iter().flat_map(|name| ["-configuration", name]));
+            parse(&args(&list)).unwrap()
+        };
+        let app = project("ReleaseProd", "Kit");
+        let named = |how, name| named_configuration(&app, &invocation(how, name));
+        let known = Some("ReleaseProd");
+        assert_eq!(named("-target", known).as_deref(), known);
+        assert_eq!(named("-scheme", known).as_deref(), known);
+        assert_eq!(named("-target", Some("Debug")), None);
+        assert_eq!(named("-scheme", Some("Debug")).as_deref(), Some("Debug"));
+        assert_eq!(named("-target", None), None);
+
+        let warnings = |project: &PbxProject, how, name| {
+            configuration_warnings(project, &invocation(how, name)).len()
+        };
+        assert_eq!(warnings(&app, "-target", known), 0);
+        assert_eq!(warnings(&app, "-target", None), 1);
+        assert_eq!(warnings(&app, "-target", Some("Debug")), 2);
+        assert_eq!(warnings(&app, "-scheme", None), 0);
+        assert_eq!(warnings(&app, "-scheme", Some("Debug")), 2);
+        let with_plug_in = project("ReleaseProd", r#""plugin:Lint""#);
+        assert_eq!(warnings(&with_plug_in, "-target", None), 0);
+        let usual = project("Release", "Kit");
+        assert_eq!(warnings(&usual, "-target", None), 0);
+        assert_eq!(warnings(&usual, "-target", Some("Nope")), 1);
+        assert_eq!(warnings(&usual, "-scheme", Some("Nope")), 2);
     }
 
     #[test]

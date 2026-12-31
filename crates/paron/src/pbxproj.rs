@@ -120,6 +120,14 @@ impl PbxProject {
         self.default_in(self.configuration_list()?)
     }
 
+    /// The configuration that Xcode takes in this project for a name: the one with the name, or the
+    /// default when there is none.
+    pub fn configuration_for(&self, name: Option<&str>) -> Option<String> {
+        let mut names = self.configuration_names().into_iter();
+        let known = names.find(|it| Some(it.as_str()) == name);
+        known.or_else(|| self.default_configuration())
+    }
+
     /// The default of a list of configurations: the one it names, or `Release`, or the first one.
     /// Xcode 27.2 has these rules.
     pub fn default_in(&self, list: &PbxObject) -> Option<String> {
