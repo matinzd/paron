@@ -524,12 +524,12 @@ mod tests {
     fn only_the_settings_of_the_sdk_itself_count() {
         let dir = temp_dir("nested");
         let settings = r#"{"DefaultProperties": {"DisplayName": "other", "Version": "1"},
-                           "Version": "27.2", "DisplayName": "iOS \"27\" \u2013 27.2"}"#;
+                           "Version": "27.2", "DisplayName": "iOS \"27\" \u2013 beta"}"#;
         fs::write(dir.join(SETTINGS), settings).unwrap();
         let sdk = IosSdk::open(&dir).unwrap();
         assert_eq!(
             (&*sdk.name, &*sdk.version),
-            ("iOS \"27\" \u{2013} 27.2", "27.2")
+            ("iOS \"27\" \u{2013} beta", "27.2")
         );
     }
 

@@ -783,18 +783,42 @@ fn settings_of_target(
     target: &str,
     is_for_scheme: bool,
 ) -> Result<(ResolvedSettings, &'static str), Failure> {
-    let configuration = &configuration_of(project, invocation);
-    let build_dir = invocation.build_dir();
     let named = [(PathBuf::new(), target.to_string())];
     let settings = settings_of_build(project, invocation, &named)?;
     let sdk = sdk_of_build(invocation, settings.as_ref())?;
-    // Without the SDK, the settings that do not need it are still right.
+    let found = installed_sdk(invocation, sdk).map_err(|error| Failure(error, EXIT_FAILED))?;
+    let settings = settings_with_sdk(
+        project,
+        invocation,
+        target,
+        is_for_scheme,
+        sdk,
+        found.as_ref(),
+    )?;
+    Ok((settings, sdk))
+}
+
+/// The SDK for a platform.
+fn installed_sdk(invocation: &Invocation, platform: &str) -> Result<Option<IosSdk>, String> {
     let root = invocation.sdk_root.as_deref();
-    let found = match sdk {
+    match platform {
         "iphonesimulator" => IosSdk::discover_simulator(root),
         _ => IosSdk::discover(root),
-    };
-    let found = found.map_err(|error| Failure(error, EXIT_FAILED))?;
+    }
+}
+
+/// [`settings_of_target`] for the platform `sdk`. Without the SDK in `found`, the settings that do
+/// not need it are still right.
+fn settings_with_sdk(
+    project: &PbxProject,
+    invocation: &Invocation,
+    target: &str,
+    is_for_scheme: bool,
+    sdk: &'static str,
+    found: Option<&IosSdk>,
+) -> Result<ResolvedSettings, Failure> {
+    let configuration = &configuration_of(project, invocation);
+    let build_dir = invocation.build_dir();
     let folder = format!("{configuration}-{sdk}");
     let made = absolute(&build_dir)?.join("Build");
     let folders = Folders::new(&made, invocation.archive_name(target));
@@ -809,7 +833,7 @@ fn settings_of_target(
             &absolute(&project.directory(&crate::xcproj::base_dir(&invocation.project)))?,
             &folders.products.join(folder),
             sdk,
-            found.as_ref(),
+            found,
         )
     };
     let resolve = |scope: &Scope| {
@@ -822,7 +846,7 @@ fn settings_of_target(
         scope.install = Some(install.clone());
         scope.install = Some(install.for_target(&resolve(&scope)?));
     }
-    Ok((resolve(&scope)?, sdk))
+    resolve(&scope)
 }
 
 /// The bundle of tests that `xcodebuild build` makes with these arguments. The frameworks that it
@@ -892,11 +916,14 @@ fn is_signed(
     invocation: &Invocation,
     request: &crate::swift_build::Request,
 ) -> bool {
+    let platform = crate::swift_build::name_of_sdk(request);
+    // `wrong_sdks` says what is wrong with one that cannot be read.
+    let sdk = installed_sdk(invocation, platform).ok().flatten();
     let is_allowed = |(_, target): &(PathBuf, String)| {
         let target_object = project.target(target);
         target_object.is_some_and(|it| it.isa == "PBXNativeTarget")
-            && !settings_of_target(project, invocation, target, false)
-                .is_ok_and(|(it, _)| it.non_empty("CODE_SIGNING_ALLOWED") == Some("NO"))
+            && settings_with_sdk(project, invocation, target, false, platform, sdk.as_ref())
+                .is_ok_and(|it| it.non_empty("CODE_SIGNING_ALLOWED") != Some("NO"))
     };
     !crate::swift_build::has_empty_identity(request.settings)
         && request.targets.iter().any(is_allowed)
@@ -1100,9 +1127,10 @@ fn perform_build(
     // They can write files that the build needs, also its settings.
     scripts::run_before(&scripts, invocation)?;
     let outcome = with_request(project, invocation, |request| {
-        let unreadable = unreadable_signing_files(project, invocation, request);
-        if !unreadable.is_empty() {
-            return Err(unreadable.join("\n"));
+        let mut problems = crate::swift_build::wrong_sdks(request);
+        problems.extend(unreadable_signing_files(project, invocation, request));
+        if !problems.is_empty() {
+            return Err(problems.join("\n"));
         }
         let has_no_identity = !request.simulator && request.signing.identity.is_none();
         if has_no_identity && is_signed(project, invocation, request) {
@@ -1165,8 +1193,9 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
         let mut report = crate::swift_build::examine(request);
-        let unreadable = unreadable_signing_files(&project, &invocation, request);
-        report.errors.splice(..0, unreadable);
+        let mut problems = crate::swift_build::wrong_sdks(request);
+        problems.extend(unreadable_signing_files(&project, &invocation, request));
+        report.errors.splice(..0, problems);
         report
             .warnings
             .splice(..0, invocation.warnings.iter().cloned().chain(warnings));

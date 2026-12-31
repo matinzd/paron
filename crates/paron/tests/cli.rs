@@ -809,6 +809,21 @@ fn an_sdk_that_the_user_names_has_to_be_one() {
     assert_eq!(output.status.code(), Some(65), "{error}");
     assert!(error.contains(&of_variable), "{error}");
 
+    // A build says it before anything about the signature.
+    let options = &settings[..settings.len() - 1];
+    let output = paron(&[options, &["CODE_SIGNING_ALLOWED=NO", "build"]].concat());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(65), "{error}");
+    assert!(error.contains(&of_variable), "{error}");
+    assert!(!error.contains("identity"), "{error}");
+    let mut doctor = Command::new(binary());
+    let doctor = doctor.arg("doctor").env("IPHONESIMULATOR_SDK", sdk);
+    let output = doctor.output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    let expected = format!("IPHONESIMULATOR_SDK: {missing}");
+    assert!(text.contains(&expected), "{text}");
+    assert_eq!(output.status.code(), Some(1), "{text}");
+
     // The option wins over the variable.
     let other = folder.join("other");
     let option = ["--sdk-root", other.to_str().unwrap()];

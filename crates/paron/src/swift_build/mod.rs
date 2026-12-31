@@ -436,12 +436,19 @@ fn scope_of(request: &Request, version: &str) -> Scope {
     }
 }
 
-fn name_of_sdk(request: &Request) -> &'static str {
+pub fn name_of_sdk(request: &Request) -> &'static str {
     if request.simulator {
         "iphonesimulator"
     } else {
         "iphoneos"
     }
+}
+
+/// What is wrong with the SDKs that a build looks for: with one that is damaged, or that is not where
+/// the user says. One that is not installed is not in the list.
+pub fn wrong_sdks(request: &Request) -> Vec<String> {
+    let sdks = [request.simulator, !request.simulator].map(|it| sdk_of(request, it));
+    sdks.into_iter().filter_map(Result::err).collect()
 }
 
 fn sdk_of(request: &Request, simulator: bool) -> Result<Option<IosSdk>, String> {

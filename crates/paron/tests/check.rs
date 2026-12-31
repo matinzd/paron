@@ -16,7 +16,7 @@ fn temporary(name: &str) -> PathBuf {
     folder
 }
 
-/// Run `paron check`, without an SDK and without Swift Build. Returns its exit code, its report and
+/// Run `paron check` without Swift Build, and without an SDK where Xcode has none. Returns its exit code, its report and
 /// its errors.
 fn check(arguments: &[&str]) -> (Option<i32>, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
@@ -356,6 +356,28 @@ fn a_signing_file_that_is_not_there_stops_a_build() {
     assert_eq!(errors(&["Other"]), [expected]);
     assert!(errors(&["App"]).is_empty());
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// The settings of a target can need the SDK, and they say whether a build signs it.
+#[test]
+fn a_wrong_sdk_does_not_hide_a_wrong_signing_file() {
+    let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
+    let project = project.to_str().unwrap();
+    let errors = |more: &[&str]| {
+        let options = [
+            "-project", project, "-target", "HelloiOS", "-sdk", "iphoneos",
+        ];
+        let wrong = ["--sdk-root", "/nowhere", "--profile", "/nowhere/profile"];
+        let (code, report, _) = check(&[&options[..], &wrong, more].concat());
+        assert_eq!(code, Some(65), "{report}");
+        let items = items(&report, STOPS);
+        items.into_iter().map(str::to_string).collect::<Vec<_>>()
+    };
+    let sdk = "/nowhere is not an SDK: it has no SDKSettings.json";
+    let profile = "cannot read the file of --profile, /nowhere/profile: No such file or directory \
+                   (os error 2)";
+    assert_eq!(errors(&[]), [sdk, profile]);
+    assert_eq!(errors(&["CODE_SIGNING_ALLOWED=NO"]), [sdk]);
 }
 
 #[test]

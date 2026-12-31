@@ -139,6 +139,11 @@ pub fn run() -> Vec<Check> {
         }
     }
 
+    // A build for a device looks for it too, and works without it. But not with a wrong one.
+    if let Err(error) = crate::ios::IosSdk::discover_simulator(None) {
+        checks.push(Check::fail("simulator SDK", error));
+    }
+
     // Signing: `openssl`, an identity, and a profile that covers a device.
     let identity = std::env::var("PARON_IDENTITY").ok();
     let identity = identity.filter(|identity| !identity.is_empty());
