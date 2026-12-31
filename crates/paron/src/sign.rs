@@ -1270,6 +1270,8 @@ pub(crate) struct Member<'a> {
     /// The first one is 1, and a list of symbols counts too.
     pub index: usize,
     pub name: &'a [u8],
+    /// Where its header starts in the library.
+    pub header: usize,
     /// Where its content is in the library.
     pub place: Range<usize>,
 }
@@ -1279,36 +1281,57 @@ fn objects(archive: &[u8]) -> impl Iterator<Item = &[u8]> {
     members(archive).map(|it| &archive[it.place])
 }
 
+/// The names of the lists of symbols, in the libraries of Apple and in those of GNU.
+const SYMBOL_LISTS: [&[u8]; 3] = [b"__.SYMDEF", b"/ ", b"/SYM64/ "];
+
+/// Whether a library starts with a list of its symbols.
+pub(crate) fn has_symbol_list(archive: &[u8]) -> bool {
+    let first = archive.get(8..).unwrap_or_default();
+    let name = match first.starts_with(b"#1/") {
+        true => first.get(60..).unwrap_or_default(),
+        false => first,
+    };
+    SYMBOL_LISTS.iter().any(|it| name.starts_with(it))
+}
+
 pub(crate) fn members(archive: &[u8]) -> impl Iterator<Item = Member<'_>> {
     const HEADER: usize = 60;
     let mut start = 8;
+    let mut long_names: &[u8] = &[];
     let files = std::iter::from_fn(move || {
         let (header, files) = archive.get(start..)?.split_at_checked(HEADER)?;
         let number = |bytes: &[u8]| str::from_utf8(bytes).ok()?.trim().parse::<usize>().ok();
         let size = number(&header[48..58])?;
         let file = files.get(..size)?;
-        let end = start + HEADER + size;
+        let (at, end) = (start, start + HEADER + size);
         // The next one starts at an even place.
         start = end.next_multiple_of(2);
         // A long name is in front of the content.
         let long = header.strip_prefix(b"#1/").and_then(|it| number(&it[..13]));
-        let (name, content) = match long {
+        let (mut name, content) = match long {
             Some(size) => file.split_at_checked(size)?,
             None => (&header[..16], file),
         };
-        Some((name, end - content.len()..end))
+        // In a library of GNU, one file has all long names, and each name is a place in it.
+        if name.starts_with(b"//") {
+            long_names = file;
+        } else if let Some(place) = name.strip_prefix(b"/").and_then(number) {
+            name = long_names.get(place..)?.split(|it| *it == b'\n').next()?;
+        }
+        Some((name, at, end - content.len()..end))
     });
-    // The names of the lists in the libraries of Apple and in those of GNU.
-    let lists: [&[u8]; 3] = [b"__.SYMDEF", b"/ ", b"//"];
+    let is_list =
+        |name: &[u8]| name.starts_with(b"//") || SYMBOL_LISTS.iter().any(|it| name.starts_with(it));
     let files = files.enumerate();
-    let files = files.filter(move |(_, (name, _))| !lists.iter().any(|it| name.starts_with(it)));
-    files.map(|(index, (name, place))| {
+    let files = files.filter(move |(_, (name, ..))| !is_list(name));
+    files.map(|(index, (name, header, place))| {
         // A name has empty bytes or spaces after it, and in a library of GNU a `/`.
         let name = name.split(|it| *it == 0).next().unwrap_or_default();
         let name = name.trim_ascii_end();
         Member {
             index: index + 1,
             name: name.strip_suffix(b"/").unwrap_or(name),
+            header,
             place,
         }
     })

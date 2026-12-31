@@ -19,7 +19,7 @@ use std::slice;
 
 use super::binaries::{listed, llvm, number, value};
 use super::loading;
-use crate::sign::{is_archive, members, places_of_slices};
+use crate::sign::{has_symbol_list, is_archive, members, places_of_slices};
 
 const MESSAGE: &str = "duplicate symbol: ";
 
@@ -398,8 +398,8 @@ fn names_in(path: &str, options: &[String]) -> Result<Vec<(usize, Vec<u8>)>> {
     Ok(names)
 }
 
-/// The object files and libraries that the linker read, in the order of the command. After these come the
-/// libraries that only another file names.
+/// The files that the linker read, in the order of the command. After these come the static libraries that
+/// only another file names.
 fn files_read(list: &str, command: &[PathBuf]) -> Result<Vec<PathBuf>> {
     let list = fs::read(list)?;
     let read = list.split(|it| *it == 0);
@@ -440,6 +440,11 @@ fn without(
     for slice in own_slices(data, options)? {
         library.extend(&data[slice]);
     }
+    if !has_symbol_list(&library) {
+        // `llvm-ar` would add a list, and the files would get other numbers. A library has one, unless
+        // somebody asked for none.
+        return Ok(library);
+    }
     let files = members(&library).filter(|it| unused.contains(&it.index));
     for place in files.map(|it| it.place).collect::<Vec<_>>() {
         // With other bytes at its start, it is not an object file.
@@ -458,8 +463,7 @@ fn without(
     }
     let library = fs::read(path)?;
     // Without a list there is no symbol left, and the linker would load each file.
-    let has_list = members(&library).next().is_some_and(|it| it.index > 1);
-    Ok(if has_list {
+    Ok(if has_symbol_list(&library) {
         library
     } else {
         b"!<arch>\n".to_vec()
@@ -476,8 +480,16 @@ fn number_members(data: &mut [u8], names: &BTreeSet<Vec<u8>>, options: &[String]
         }
         let many = members(image).filter(|it| names.contains(it.name));
         places.extend(many.map(|it| {
-            let start = slice.start + (it.name.as_ptr().addr() - image.as_ptr().addr());
-            (start..start + it.name.len(), it.index)
+            // Files in a library of GNU can share a long name, so the number goes into the header.
+            let (start, length) = match image[it.header] {
+                b'/' => (it.header, 16),
+                _ => {
+                    let start = it.name.as_ptr().addr() - image.as_ptr().addr();
+                    (start, it.name.len())
+                }
+            };
+            let start = slice.start + start;
+            (start..start + length, it.index)
         }));
     }
     for (place, index) in &places {
@@ -490,8 +502,8 @@ fn number_members(data: &mut [u8], names: &BTreeSet<Vec<u8>>, options: &[String]
     Ok(())
 }
 
-/// Copies of the files, in which these symbols are weak, and of the libraries that are smaller. `None` when a file has none that can be weak,
-/// such as code for the optimizer of LLVM (`-flto`).
+/// Copies of the files, in which these symbols are weak, and of the libraries that are smaller. `None` when
+/// a file has none that can be weak, such as code for the optimizer of LLVM (`-flto`).
 fn weak_copies<'a>(
     lost: &[(&str, Object<'a>)],
     smaller: &[&'a str],
@@ -635,17 +647,29 @@ fn files_in(options: &[String]) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// The file that the linker finds for a name.
+/// The file that the linker finds for a name, in a folder of the options or in the SDK.
 fn library(name: &str, options: &[String]) -> Option<PathBuf> {
-    folders("-L", options).find_map(|folder| {
+    let in_sdk = in_sdk(["usr/lib", "usr/local/lib"], options);
+    let mut folders = folders("-L", options).map(PathBuf::from).chain(in_sdk);
+    folders.find_map(|folder| {
         let mut kinds = [".tbd", ".dylib", ".a"].iter();
-        kinds.find_map(|kind| existing(Path::new(folder).join(format!("lib{name}{kind}"))))
+        kinds.find_map(|kind| existing(folder.join(format!("lib{name}{kind}"))))
     })
 }
 
 fn framework(name: &str, options: &[String]) -> Option<PathBuf> {
-    folders("-F", options)
-        .find_map(|folder| existing(Path::new(folder).join(format!("{name}.framework/{name}"))))
+    let in_sdk = in_sdk(["Library/Frameworks", "System/Library/Frameworks"], options);
+    let mut folders = folders("-F", options).map(PathBuf::from).chain(in_sdk);
+    folders.find_map(|folder| {
+        let mut kinds = [".tbd", ""].iter();
+        kinds.find_map(|kind| existing(folder.join(format!("{name}.framework/{name}{kind}"))))
+    })
+}
+
+fn in_sdk(folders: [&str; 2], options: &[String]) -> impl Iterator<Item = PathBuf> {
+    let sdk = after("-syslibroot", options).map(Path::new);
+    sdk.into_iter()
+        .flat_map(move |sdk| folders.map(|it| sdk.join(it)))
 }
 
 /// The folders of an option, which are in the same argument or in the next one.
@@ -743,6 +767,25 @@ fn defines(object: &[u8], symbol: &str) -> bool {
 fn is_for_all(object: &[u8], symbol: SymbolPlace) -> bool {
     const DEFINED: u8 = 0x0f;
     object[symbol.entry + 4] & !0x10 == DEFINED
+}
+
+/// The names in an object file or a dynamic library that others can see, and whether it defines them.
+pub(super) fn symbols_for_all(data: &[u8]) -> Option<Vec<(&[u8], bool)>> {
+    // `N_STAB`, `N_TYPE` and `N_EXT` of `mach-o/nlist.h`.
+    const FOR_DEBUGGERS: u8 = 0xe0;
+    const KIND: u8 = 0x0e;
+    const FOR_ALL: u8 = 0x01;
+    let mut all = Vec::new();
+    for symbol in places_of_symbols(data)? {
+        let kind = data[symbol.entry + 4];
+        if kind & (FOR_DEBUGGERS | FOR_ALL) == FOR_ALL {
+            // `int a;` in C with `-fcommon` has no place yet, only a size.
+            let value = &data[symbol.entry + 8..symbol.entry + 16];
+            let is_defined = kind & KIND != 0 || value.iter().any(|it| *it != 0);
+            all.push((name_of(data, symbol)?, is_defined));
+        }
+    }
+    Some(all)
 }
 
 /// Where a symbol is, and where the names of all start.
@@ -925,8 +968,8 @@ ld64.lld: error: undefined symbol: _g
         let (program, info, list) = (path("program"), path("info"), path("list"));
         let lto = path("program_lto.o");
         fs::write(&list, format!("{main}\n{one}\n{two_library}\n")).unwrap();
+        let version = ["-platform_version", "ios-simulator", "17.0", "27.2"];
         let call = |files: &[&str]| {
-            let version = ["-platform_version", "ios-simulator", "17.0", "27.2"];
             let start = ["-arch", "arm64", "-dead_strip", "-demangle", "-o", &program];
             let info = ["-dependency_info", &info, "-object_path_lto", &lto];
             let options = [&start[..], &version, &info, files].concat();
@@ -1276,6 +1319,93 @@ ld64.lld: error: undefined symbol: _g
                 "{read:?}"
             );
         }
+
+        // A dynamic library before the library has `a`, so nothing takes the second file for it.
+        let uses_all = "int a(void); int x(void); int y(void);
+                        int main(void) { return a() + x() + y(); }";
+        let uses_all = compile("uses_all", "arm64", uses_all);
+        let only_x = "__attribute__((noinline)) int x(void) { return 11; }";
+        let only_x = compile("only_x", "arm64", only_x);
+        let with_x = "int a(void) { return 3; } int y(void) { return 4; }
+                      __attribute__((noinline)) int x(void) { return 22; }";
+        let with_x = compile("with_x", "arm64", with_x);
+        let in_dynamic = compile("in_dynamic", "arm64", "int a(void) { return 5; }");
+        let dynamic = path("libdynamic.dylib");
+        let options = ["-dylib", "-arch", "arm64", "-o", &dynamic, &in_dynamic];
+        let linked = llvm("ld64.lld")
+            .unwrap()
+            .args(options)
+            .args(version)
+            .status();
+        assert!(linked.unwrap().success());
+        let list = path("liblist.tbd");
+        let text = "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-ios-simulator ]\n\
+                    install-name: '/usr/lib/liblist.dylib'\nexports:\n\
+                    \x20 - targets: [ arm64-ios-simulator ]\n    symbols: [ _a ]\n...\n";
+        fs::write(&list, text).unwrap();
+        let both_x = library("libboth_x.a", &[&only_x, &with_x]);
+        for (files, expected) in [
+            (&[&uses_all, &dynamic, &both_x], [true, false]),
+            (&[&uses_all, &list, &both_x], [true, false]),
+            (&[&uses_all, &both_x, &dynamic], [false, true]),
+        ] {
+            let (status, said) = call(&files.map(String::as_str)).expect("no error");
+            let said = String::from_utf8(said).unwrap();
+            assert_eq!(
+                (status, said.is_empty()),
+                (0, expected[1]),
+                "{files:?}: {said}"
+            );
+            assert_eq!(functions(), expected, "{files:?}");
+        }
+
+        // A library of GNU has long names in a file of its own, and one file here is not an object.
+        fs::create_dir_all(folder.join("text")).unwrap();
+        let text = path("text/a_long_name_of_a_file.o");
+        fs::write(&text, "This is not an object.").unwrap();
+        let [alone, with_b] = [
+            ("alone", "a_long_name_of_a_file.o"),
+            ("with_b", "another_long_name.o"),
+        ]
+        .map(|(from, to)| {
+            fs::copy(path(&format!("{from}.o")), path(to)).unwrap();
+            path(to)
+        });
+        let gnu = path("libgnu.a");
+        let options = ["qcsD", "--format=gnu", &gnu, &text, &alone, &with_b];
+        assert!(
+            llvm("llvm-ar")
+                .unwrap()
+                .args(options)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert_eq!(call(&[&uses, &gnu]), Some((0, Vec::new())));
+        assert_eq!(functions(), [false, true]);
+
+        // LLVM cannot read the code for its optimizer that a newer version put into an object.
+        let newer = "__attribute__((noinline)) int f(void) { return 11; }
+                     asm(\".section __LLVM,__bitcode\\n .ascii \\\"BC\\\\300\\\\336 newer\\\"\");";
+        let newer = compile("newer", "arm64", newer);
+        let with_newer = library("libwith_newer.a", &[&newer, &with_b]);
+        assert_eq!(call(&[&uses, &with_newer]), Some((0, Vec::new())));
+        assert_eq!(functions(), [false, true]);
+
+        // A library without a list of symbols keeps all its files.
+        let no_list = path("libno_list.a");
+        let options = ["qcSD", &no_list, &with_b, &alone];
+        assert!(
+            llvm("llvm-ar")
+                .unwrap()
+                .args(options)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let data = fs::read(&no_list).unwrap();
+        let hidden = without(&data, &BTreeSet::from([2]), &[], &folder).unwrap();
+        assert_eq!(hidden, data);
 
         // The linker does not load the first one with the name.
         let lost = "int f(void) { return 33; } int lost(void) { return 3; }";
