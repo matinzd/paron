@@ -6,8 +6,8 @@
 //! `ibtool` produces for the same file (see `docs/STORYBOARDS.md` for the
 //! encoding each attribute uses).
 //!
-//! What is not supported stops the build or is left out with a warning, but is never compiled wrong.
-//! `docs/LIMITATIONS.md` has the list.
+//! What is not supported stops the build, or is left out with a warning. `docs/LIMITATIONS.md` has
+//! the list, and the few cases that compile in another way than with `ibtool` without a message.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
