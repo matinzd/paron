@@ -510,7 +510,6 @@ let text = \"os(Linux)\"
         assert_eq!(fs::read_to_string(&file).unwrap(), expected);
         fs::remove_dir_all(&folder).unwrap();
     }
-    use crate::pbxproj::PbxProject;
 
     #[test]
     fn the_manifest_has_the_versions_of_the_project() {
