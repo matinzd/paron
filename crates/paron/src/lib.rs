@@ -1,9 +1,9 @@
 //! Paron is a cross-platform, Xcode-compatible build tool. It builds iOS apps.
 //!
-//! This library parses Xcode project configuration files (both the legacy
-//! `.pbxproj` property list and the newer `.xcproj` JSON format) into a common
-//! project model, resolves build settings, drives the clang/swift/lld toolchain,
-//! and packages and signs the app that comes out.
+//! This library reads an Xcode project, as a `.pbxproj` or a `.xcproj`, and writes the description
+//! of it that Swift Build takes. Swift Build is the engine of Xcode: it plans the build, and starts
+//! the compilers and the other tools. This library is also the tools that only a Mac has, such as
+//! `ibtool`, `actool` and `codesign`. `docs/DESIGN.md` has the whole way of a build.
 
 mod accents;
 mod app_intents;

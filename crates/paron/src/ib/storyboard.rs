@@ -6,12 +6,8 @@
 //! `ibtool` produces for the same file (see `docs/STORYBOARDS.md` for the
 //! encoding each attribute uses).
 //!
-//! The subset is what a simple screen needs: a view controller with a view, and
-//! views inside it — labels, buttons and other controls, text fields, image views,
-//! stack views, scroll views, tables, collection views — laid out with frames or Auto Layout constraints,
-//! the outlets and actions that connect them, and the segues between scenes, inside a
-//! navigation, tab bar or split view controller or not.
-//! Anything else is refused rather than compiled wrong.
+//! What is not supported stops the build or is left out with a warning, but is never compiled wrong.
+//! `docs/LIMITATIONS.md` has the list.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
