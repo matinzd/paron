@@ -598,16 +598,28 @@ fn named_configuration(project: &PbxProject, invocation: &Invocation) -> Option<
     }
 }
 
-/// What to say when the project does not have the configuration of the command line.
-fn configuration_warning(project: &PbxProject, invocation: &Invocation) -> Option<String> {
-    let name = invocation.configuration.as_ref()?;
+/// What to say when the project does not have the configuration of the command line, and when its
+/// packages go to another folder than its own products.
+fn configuration_warnings(project: &PbxProject, invocation: &Invocation) -> Vec<String> {
+    let mut warnings = Vec::new();
     let used = configuration_of(project, invocation);
-    (used != *name).then(|| {
-        let project = &project.name;
-        format!(
-            "the project {project} has no configuration '{name}', so this takes its default, '{used}'"
-        )
-    })
+    let name = &project.name;
+    if let Some(given) = invocation.configuration.as_ref().filter(|it| **it != used) {
+        warnings.push(format!(
+            "the project {name} has no configuration '{given}', so this takes its default, '{used}'"
+        ));
+    }
+    let has_packages = project
+        .project()
+        .is_some_and(|it| !it.ids("packageReferences").is_empty());
+    let of_packages = "Release";
+    if has_packages && used != of_packages && named_configuration(project, invocation).is_none() {
+        warnings.push(format!(
+            "with -target, this builds the packages of {name} as '{of_packages}' and its targets as \
+             '{used}', so a target may not find a package; '-configuration {used}' is for both"
+        ));
+    }
+    warnings
 }
 
 /// Read the project of the invocation. Returns its file too.
@@ -707,8 +719,10 @@ pub fn run(args: &[String]) -> i32 {
         println!();
     }
 
-    if let Some(warning) = configuration_warning(&project, &invocation).filter(|_| is_of_build) {
-        eprintln!("paron: warning: {warning}");
+    if is_of_build {
+        for warning in configuration_warnings(&project, &invocation) {
+            eprintln!("paron: warning: {warning}");
+        }
     }
 
     match invocation.action {
@@ -1216,7 +1230,7 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
     invocation.open_container()?;
     let (_, project) = open_project(&invocation)?;
     let mut warnings = scheme_warnings(&invocation);
-    warnings.extend(configuration_warning(&project, &invocation));
+    warnings.extend(configuration_warnings(&project, &invocation));
     let scripts = [
         scripts::of_build(&project, &invocation)?,
         scripts::of_archive(&project, &invocation)?,
@@ -1765,24 +1779,33 @@ mod tests {
     fn a_target_passes_no_unknown_configuration_to_the_other_projects() {
         let project = PbxProject::parse(
             br#"{ objects = {
-                P = { isa = PBXProject; buildConfigurationList = L; };
+                P = { isa = PBXProject; buildConfigurationList = L; packageReferences = (K); };
+                K = { isa = XCLocalSwiftPackageReference; relativePath = Kit; };
                 L = { isa = XCConfigurationList; buildConfigurations = (A, B); };
                 A = { isa = XCBuildConfiguration; name = DebugProd; };
                 B = { isa = XCBuildConfiguration; name = ReleaseProd; };
             }; rootObject = P; }"#,
         )
         .unwrap();
-        let named = |how: &str, name: Option<&str>| {
+        let invocation = |how: &str, name: Option<&str>| {
             let mut list = vec!["-project", "/nonexistent/App.xcodeproj", how, "App"];
             list.extend(name.iter().flat_map(|name| ["-configuration", name]));
-            named_configuration(&project, &parse(&args(&list)).unwrap())
+            parse(&args(&list)).unwrap()
         };
+        let named = |how, name| named_configuration(&project, &invocation(how, name));
         let known = Some("ReleaseProd");
         assert_eq!(named("-target", known).as_deref(), known);
         assert_eq!(named("-scheme", known).as_deref(), known);
         assert_eq!(named("-target", Some("Debug")), None);
         assert_eq!(named("-scheme", Some("Debug")).as_deref(), Some("Debug"));
         assert_eq!(named("-target", None), None);
+
+        let warnings = |how, name| configuration_warnings(&project, &invocation(how, name)).len();
+        assert_eq!(warnings("-target", known), 0);
+        assert_eq!(warnings("-target", None), 1);
+        assert_eq!(warnings("-target", Some("Debug")), 2);
+        assert_eq!(warnings("-scheme", None), 0);
+        assert_eq!(warnings("-scheme", Some("Debug")), 1);
     }
 
     #[test]

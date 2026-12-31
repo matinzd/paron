@@ -322,6 +322,24 @@ fn each_project_without_the_configuration_takes_its_own_default() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Measured with Xcode 27.2. The app is built as `Release`, its default, and so are the packages.
+#[test]
+fn an_app_finds_its_packages_without_the_configuration() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("configuration_of_packages");
+    copy_example("SwiftBuild/Packages", &folder);
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "-sdk", "iphonesimulator", "-quiet"])
+        .args(["-target", "Packages", "-configuration", "Nope", "-project"])
+        .arg(folder.join("Packages.xcodeproj"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The message is the one of Xcode.
 #[test]
 fn a_lost_target_of_another_project_stops_only_the_target_that_needs_it() {
