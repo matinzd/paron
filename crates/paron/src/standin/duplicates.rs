@@ -6,7 +6,7 @@
 //! the command, also the code beside the other ones. A weak symbol gives the same result, so this
 //! marks the symbol as weak in a copy of each other file, and links again.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::{Result, Write};
 use std::path::{Path, PathBuf};
@@ -31,6 +31,8 @@ struct Duplicate {
 struct Place {
     path: String,
     member: Option<String>,
+    /// The number of the file in its library, when others there have the same name.
+    index: Option<usize>,
 }
 
 impl Place {
@@ -43,10 +45,12 @@ impl Place {
             Some((path, member)) => Place {
                 path: path.to_string(),
                 member: Some(member.to_string()),
+                index: None,
             },
             None => Place {
                 path: text.to_string(),
                 member: None,
+                index: None,
             },
         }
     }
@@ -61,7 +65,10 @@ impl Place {
             let (start, image) = (slice.start, &data[slice]);
             match &self.member {
                 Some(name) if is_archive(image) => {
-                    let members = members(image).filter(|it| it.name == name.as_bytes());
+                    let members = members(image).filter(|it| {
+                        it.name == name.as_bytes()
+                            && self.index.is_none_or(|index| index == it.index)
+                    });
                     objects.extend(members.map(|it| (start + it.place.start, it.index)));
                 }
                 _ => objects.push((start, 0)),
@@ -103,7 +110,7 @@ impl Object<'_> {
 
     /// The words of Apple's linker, which counts the files in a library.
     fn text(&self, options: &[String]) -> String {
-        let Place { path, member } = self.place;
+        let Place { path, member, .. } = self.place;
         let Some(member) = member.as_ref().filter(|_| !path.ends_with(".o")) else {
             return path.clone();
         };
@@ -164,15 +171,12 @@ fn has_duplicates(output: &Output) -> bool {
     !output.status.success() && String::from_utf8_lossy(&output.stderr).contains(MESSAGE)
 }
 
-/// Link with copies of the files that lose, and return the status and the messages. `None` when the
-/// duplicates are errors. One that is not in the program, because nothing uses it, is never one.
+/// Link with copies of the files that lose, and return the status and the messages. `None` when that is
+/// not possible. A duplicate that is not in the program, because nothing uses it, does not count.
 fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
-    // All of them, with the names that the files have.
-    let raw = options.iter().filter(|it| *it != "-demangle").cloned();
-    let raw = run(&raw
-        .chain(["--error-limit=0".to_string()])
-        .collect::<Vec<_>>())?;
-    let duplicates = read(&String::from_utf8_lossy(&raw.stderr));
+    let folder = folder_for_copies(options);
+    let _ = fs::remove_dir_all(&folder);
+    let duplicates = find(options, &folder.join("names"))?;
     let mut contents = BTreeMap::new();
     for Place { path, .. } in duplicates.iter().flat_map(|it| &it.files) {
         if !contents.contains_key(path.as_str()) {
@@ -181,30 +185,23 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
     }
     let command = files_in(options)?;
     let mut messages = Vec::new();
-    let mut lost = BTreeMap::<&str, BTreeMap<usize, BTreeSet<&str>>>::new();
+    let mut lost = Vec::new();
     for Duplicate { symbol, files } in &duplicates {
-        // Of files with the same name, the linker does not say which ones it took. So all of them can
-        // lose, and the first ones are in the message.
-        let mut all = Vec::<Object>::new();
         let (mut always, mut others) = (Vec::new(), Vec::new());
-        for (index, file) in files.iter().enumerate() {
+        for file in files {
             let data = &contents[file.path.as_str()];
-            let objects = file.objects(data, symbol, options)?;
-            let before = files[..index].iter().filter(|it| *it == file).count();
-            let Some(object) = objects.get(before) else {
+            let [object] = file.objects(data, symbol, options)?[..] else {
                 return Ok(None);
             };
             match object.is_always_there(data, options) {
-                true => always.push(*object),
-                false => others.push(*object),
-            }
-            if before == 0 {
-                all.extend(objects);
+                true => always.push(object),
+                false => others.push(object),
             }
         }
         let is_error = always.len() > 1;
         always.append(&mut others);
-        messages.push((symbol, always, is_error));
+        let mut all = always.clone();
+        messages.push((symbol.as_str(), always, is_error));
 
         all.sort_by_key(|it| {
             // One that only another file names is not in the command.
@@ -212,47 +209,32 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
             let place = command.iter().position(|file| file == path);
             (place.unwrap_or(command.len()), it.start)
         });
-        for object in &all[1..] {
-            let objects = lost.entry(&object.place.path).or_default();
-            objects.entry(object.start).or_default().insert(symbol);
-        }
+        lost.extend(all[1..].iter().map(|it| (symbol.as_str(), *it)));
     }
-    let folder = folder_for_copies(options);
-    let _ = fs::remove_dir_all(&folder);
-    let mut copies = Vec::new();
-    for (index, (path, objects)) in lost.into_iter().enumerate() {
-        let mut data = contents.remove(path).unwrap_or_default();
-        for (start, symbols) in objects {
-            if weaken(&mut data[start..], &symbols).is_none() {
-                // Such as code for the optimizer of LLVM (`-flto`).
-                return Ok(None);
-            }
-        }
-        let folder = folder.join(index.to_string());
-        let copy = Copy::new(path, folder);
-        fs::create_dir_all(copy.path.parent().unwrap_or(&copy.folder))?;
-        fs::write(&copy.path, data)?;
-        copies.push(copy);
-    }
-    let output = run(&with_copies(options, &copies, &folder)?)?;
-    if has_duplicates(&output) {
+    let Some(copies) = weak_copies(&lost, &contents, &folder)? else {
+        return Ok(None);
+    };
+    let (mut status, errors) = run_with(options, &copies, &folder)?;
+    if errors.contains(MESSAGE) {
         return Ok(None);
     }
+    if status != 0 {
+        return Ok(Some((status, errors.into_bytes())));
+    }
     let program = after("-o", options).unwrap_or("a.out");
-    // These take the names out, so then all of them count.
-    let has_names = !options.iter().any(|it| it == "-x" || it == "-s");
-    if output.status.success()
-        && has_names
-        && let Some(names) = symbols(&fs::read(program)?)
-    {
+    if let Some(names) = symbols(&fs::read(program)?) {
         messages.retain(|(symbol, ..)| names.contains(symbol.as_bytes()));
     }
     if messages.iter().any(|(.., is_error)| *is_error) {
-        let _ = fs::remove_file(program);
-        return Ok(None);
+        // The linker says it for these symbols, when they are not weak.
+        fs::remove_file(program)?;
+        let is_error = |symbol: &str| messages.iter().any(|it| it.0 == symbol && it.2);
+        lost.retain(|(symbol, _)| !is_error(symbol));
+        let copies = weak_copies(&lost, &contents, &folder)?.unwrap_or_default();
+        let (status, errors) = run_with(options, &copies, &folder)?;
+        return Ok(Some((status, errors.into_bytes())));
     }
     let mut said = Vec::new();
-    let mut status = output.status.code().unwrap_or(1);
     if !messages.is_empty() && !options.iter().any(|it| it == "-w") {
         for (symbol, files, _) in messages {
             writeln!(said, "ld: warning: duplicate symbol '{symbol}' in:")?;
@@ -265,11 +247,122 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
             status = 1;
         }
     }
-    said.extend(output.stderr);
+    said.extend(errors.into_bytes());
     if status == 0 {
         name_originals(options, &copies)?;
     }
     Ok(Some((status, said)))
+}
+
+/// All duplicates, with the names that the files have. Two files in a library can have the same name,
+/// so then the linker reads a copy with other names, which is in `folder`.
+fn find(options: &[String], folder: &Path) -> Result<Vec<Duplicate>> {
+    let options = options.iter().filter(|it| *it != "-demangle").cloned();
+    let options: Vec<_> = options.chain(["--error-limit=0".to_string()]).collect();
+    let duplicates = |options: &[String]| -> Result<_> {
+        Ok(read(&String::from_utf8_lossy(&run(options)?.stderr)))
+    };
+    let found = duplicates(&options)?;
+    let mut copies = Vec::new();
+    let mut names = BTreeMap::<&str, BTreeSet<&[u8]>>::new();
+    for Place { path, member, .. } in found.iter().flat_map(|it| &it.files) {
+        let names = names.entry(path).or_default();
+        names.extend(member.as_ref().map(String::as_bytes));
+    }
+    for (path, names) in names {
+        let mut data = fs::read(path)?;
+        if number_members(&mut data, &names)? {
+            let folder = folder.join(copies.len().to_string());
+            copies.push(Copy::new(path, folder, &data)?);
+        }
+    }
+    if copies.is_empty() {
+        return Ok(found);
+    }
+    let mut found = duplicates(&with_copies(&options, &copies, folder)?)?;
+    for file in found.iter_mut().flat_map(|it| &mut it.files) {
+        let Some(copy) = copies.iter().find(|it| it.path == Path::new(&file.path)) else {
+            continue;
+        };
+        let (data, original) = (fs::read(&copy.path)?, fs::read(copy.original)?);
+        let name = file.member.as_deref().unwrap_or_default().as_bytes();
+        for slice in places_of_slices(&data)? {
+            let mut both = members(&data[slice.clone()]).zip(members(&original[slice]));
+            if let Some((_, member)) = both.find(|(it, _)| it.name == name) {
+                file.member = Some(String::from_utf8_lossy(member.name).into_owned());
+                file.index = Some(member.index);
+                break;
+            }
+        }
+        file.path = copy.original.to_string();
+    }
+    fs::remove_dir_all(folder)?;
+    Ok(found)
+}
+
+/// Write a number in the place of each of these names that a library has more than once. Whether there
+/// is one.
+fn number_members(data: &mut [u8], names: &BTreeSet<&[u8]>) -> Result<bool> {
+    let mut places = Vec::new();
+    for slice in places_of_slices(data)? {
+        let image = &data[slice.clone()];
+        if !is_archive(image) {
+            continue;
+        }
+        let mut count = HashMap::<_, usize>::new();
+        for member in members(image).filter(|it| names.contains(it.name)) {
+            *count.entry(member.name).or_default() += 1;
+        }
+        let many = members(image).filter(|it| count.get(it.name).is_some_and(|it| *it > 1));
+        places.extend(many.map(|it| {
+            let start = slice.start + (it.name.as_ptr().addr() - image.as_ptr().addr());
+            (start..start + it.name.len(), it.index)
+        }));
+    }
+    for (place, index) in &places {
+        let mut number = *index;
+        for byte in data[place.clone()].iter_mut().rev() {
+            *byte = b"0123456789abcdefghijklmnopqrstuvwxyz"[number % 36];
+            number /= 36;
+        }
+    }
+    Ok(!places.is_empty())
+}
+
+/// Copies of the files, in which these symbols are weak. `None` when a file has none that can be weak,
+/// such as code for the optimizer of LLVM (`-flto`).
+fn weak_copies<'a>(
+    lost: &[(&str, Object<'a>)],
+    contents: &BTreeMap<&str, Vec<u8>>,
+    folder: &Path,
+) -> Result<Option<Vec<Copy<'a>>>> {
+    let mut files = BTreeMap::<&str, BTreeMap<usize, BTreeSet<&str>>>::new();
+    for (symbol, object) in lost {
+        let objects = files.entry(&object.place.path).or_default();
+        objects.entry(object.start).or_default().insert(symbol);
+    }
+    let mut copies = Vec::new();
+    for (path, objects) in files {
+        let mut data = contents[path].clone();
+        for (start, symbols) in objects {
+            if weaken(&mut data[start..], &symbols).is_none() {
+                return Ok(None);
+            }
+        }
+        let folder = folder.join(copies.len().to_string());
+        copies.push(Copy::new(path, folder, &data)?);
+    }
+    Ok(Some(copies))
+}
+
+/// Link with these copies. The messages have the names of the real files.
+fn run_with(options: &[String], copies: &[Copy], folder: &Path) -> Result<(i32, String)> {
+    let output = run(&with_copies(options, copies, folder)?)?;
+    let mut errors = String::from_utf8_lossy(&output.stderr).into_owned();
+    for copy in copies {
+        errors = errors.replace(&*copy.path.to_string_lossy(), copy.original);
+    }
+    Ok((output.status.code().unwrap_or(1), errors))
 }
 
 /// Read the messages of the linker, sorted by symbol as the ones of Apple's.
@@ -325,18 +418,20 @@ struct Copy<'a> {
 }
 
 impl<'a> Copy<'a> {
-    fn new(original: &'a str, folder: PathBuf) -> Self {
+    fn new(original: &'a str, folder: PathBuf, data: &[u8]) -> Result<Self> {
         let original_path = Path::new(original);
         let mut path = folder.clone();
         // The linker finds a framework by the folder that has its name.
         let parent = original_path.parent().and_then(Path::file_name);
         path.extend(parent.filter(|it| it.to_string_lossy().ends_with(".framework")));
+        fs::create_dir_all(&path)?;
         path.extend(original_path.file_name());
-        Copy {
+        fs::write(&path, data)?;
+        Ok(Copy {
             original,
             folder,
             path,
-        }
+        })
     }
 
     /// The option for the folder, when a search for the name of the file finds the file.
@@ -590,6 +685,7 @@ ld64.lld: error: undefined symbol: _g
         let place = |path: &str, member: Option<&str>| Place {
             path: path.to_string(),
             member: member.map(str::to_string),
+            index: None,
         };
         let a = place("/objects/a.o", None);
         let m = place(library, Some("m.o"));
@@ -767,13 +863,28 @@ ld64.lld: error: undefined symbol: _g
         assert_eq!(status, 1);
         assert!(said.ends_with(b"ld: fatal warning(s) induced error (-fatal_warnings)\n"));
 
+        // The message of the linker, in which the files have their own names.
+        let error = |files: &[&str]| {
+            let _ = fs::remove_file(&program);
+            let (status, said) = call(files).expect("an error of the linker");
+            let said = String::from_utf8(said).unwrap();
+            assert_eq!(status, 1, "{files:?}: {said}");
+            assert!(!Path::new(&program).exists());
+            assert!(!said.contains(".duplicates"), "{said}");
+            said
+        };
+        let is_error = |files: &[&str]| {
+            let said = error(files);
+            said.contains("duplicate symbol: f\n")
+        };
+
         // Both files are there in any case.
         for files in [
             &[main, one, two][..],
             &[main, one, "-force_load", two_library],
             &[main, "-all_load", one_library, two_library],
         ] {
-            assert_eq!(call(files), None, "{files:?}");
+            assert!(is_error(files), "{files:?}");
         }
 
         // `-ObjC` loads a file with one of these in any case.
@@ -793,8 +904,8 @@ ld64.lld: error: undefined symbol: _g
             };
             let (first, second) = (make(1, "g"), make(2, "h"));
             assert!(call(&[main, &first, &second]).is_some(), "{reason}");
-            assert_eq!(call(&[main, &first, &second, "-ObjC"]), None, "{reason}");
-            assert_eq!(call(&[main, one, &second, "-ObjC"]), None, "{reason}");
+            assert!(is_error(&[main, &first, &second, "-ObjC"]), "{reason}");
+            assert!(is_error(&[main, one, &second, "-ObjC"]), "{reason}");
             let one_of_them = call(&[main, &first, two_library, "-ObjC"]);
             assert!(one_of_them.is_some(), "{reason}");
         }
@@ -809,13 +920,24 @@ ld64.lld: error: undefined symbol: _g
         let (first, second) = (unused(1, "g"), unused(2, "h"));
         let only = "int g(void); int h(void); int main(void) { return g() + h(); }";
         let only = compile("only_g_h", "arm64", only);
-        for more in [&["-fatal_warnings"][..], &["-ObjC"], &["-all_load"]] {
+        for more in [
+            &["-fatal_warnings"][..],
+            &["-ObjC"],
+            &["-all_load"],
+            &["-x"],
+        ] {
             let options = [&[only.as_str(), &first, &second], more].concat();
             assert_eq!(call(&options), Some((0, Vec::new())), "{more:?}");
         }
-        // Without the names, they are errors.
-        assert_eq!(call(&[&only, &first, &second, "-x"]), None);
-        assert!(!Path::new(&program).exists());
+        // Other errors do not name it.
+        assert!(!error(&[main, &first, &second]).contains("duplicate symbol"));
+        let both = |number: u8, name: &str| {
+            let text = source(number, name) + "int unused(void) { return 3; }";
+            compile(&format!("both_{name}"), "arm64", &text)
+        };
+        let said = error(&[main, &both(1, "g"), &both(2, "h")]);
+        assert!(said.contains("duplicate symbol: f\n"), "{said}");
+        assert!(!said.contains("unused"), "{said}");
 
         // The folder is in the next argument.
         let folder_name = folder.to_str().unwrap();
@@ -886,5 +1008,29 @@ ld64.lld: error: undefined symbol: _g
             assert_eq!((status, said), (0, warnings(&first, &second)));
             assert_eq!(functions(), expected);
         }
+
+        // The linker reads the second one first, and the first one still wins.
+        let needs = "int d = 2; int g(void);
+                     __attribute__((noinline, optnone)) int f(void) { return 22; }
+                     int h(void) { return f() + g() + d; }";
+        let needs = compile("needs_first", "arm64", needs);
+        let library_of_both = library("liborder.a", &[one, &needs]);
+        let (status, _) = call(&[&only_h, &library_of_both]).expect("no error");
+        assert_eq!((status, functions()), (0, [true, false]));
+
+        // The linker does not load the first one with the name.
+        let lost = "int f(void) { return 33; } int lost(void) { return 3; }";
+        let lost = compile("same/two", "arm64", lost);
+        let loaded =
+            "__attribute__((section(\"__DATA,__objc_classlist\"), used)) const long list = 0;";
+        let loaded = compile("two", "arm64", &(source(2, "h") + loaded));
+        let twins = library("libtwins.a", &[&lost, &loaded]);
+        let files = [&twins, one, &path("main.o")];
+        let (status, said) = call(&files).expect("no error");
+        let said = String::from_utf8(said).unwrap();
+        let expected = warnings(one, &format!("{twins}[3](two.o)"));
+        assert_eq!((status, said), (0, expected));
+        assert_eq!(functions(), [false, true]);
+        assert!(is_error(&[&files[..], &["-ObjC"]].concat()));
     }
 }
