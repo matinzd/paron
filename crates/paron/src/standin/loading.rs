@@ -143,10 +143,11 @@ fn symbols(path: &str, options: &[String]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Whether this is a dynamic library, or the list of its symbols in an SDK.
+/// Whether this is a dynamic library, or the list of its symbols in an SDK. The app that a bundle with
+/// tests gives with `-bundle_loader` is the same for the linker.
 fn is_dynamic(data: &[u8]) -> bool {
-    const MH_DYLIB: usize = 6;
-    is_list(data) || is_macho(data) && number(data, 12) == Some(MH_DYLIB)
+    const MH_OBJECT: usize = 1;
+    is_list(data) || is_macho(data) && number(data, 12) != Some(MH_OBJECT)
 }
 
 fn is_list(data: &[u8]) -> bool {

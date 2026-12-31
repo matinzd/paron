@@ -1359,6 +1359,27 @@ ld64.lld: error: undefined symbol: _g
             assert_eq!(functions(), expected, "{files:?}");
         }
 
+        // The app of a bundle with tests uses `a` too, but the bundle does not need it.
+        let app = compile(
+            "app",
+            "arm64",
+            "int a(void); int main(void) { return a(); }",
+        );
+        let loader = path("loader");
+        let options = ["-arch", "arm64", "-o", &loader, &app, &dynamic];
+        let linked = llvm("ld64.lld")
+            .unwrap()
+            .args(options)
+            .args(version)
+            .status();
+        assert!(linked.unwrap().success());
+        let tests = "int x(void); int y(void); int tests(void) { return x() + y(); }";
+        let tests = compile("tests", "arm64", tests);
+        let files = ["-bundle", "-bundle_loader", &loader, &tests, &both_x];
+        let (status, said) = call(&files).expect("no error");
+        assert_eq!((status, said.is_empty()), (0, false));
+        assert_eq!(functions(), [true, false]);
+
         // A library of GNU has long names in a file of its own, and one file here is not an object.
         fs::create_dir_all(folder.join("text")).unwrap();
         let text = path("text/a_long_name_of_a_file.o");
