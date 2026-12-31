@@ -401,7 +401,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         eprintln!("paron: warning: {reason}, so paron starts Swift Build once more");
         (succeeded, log) = run().map_err(failed)?;
         if log.crashed {
-            eprintln!("error: Swift Build crashed again");
+            eprintln!("error: Swift Build crashed");
         }
     }
     if let Some(message) = mac_programs::error(&scripts, &log.failed_scripts) {

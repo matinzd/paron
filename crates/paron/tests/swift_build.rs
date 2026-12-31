@@ -1064,12 +1064,38 @@ exit 1
     assert_eq!(output.status.code(), Some(65));
     let errors = String::from_utf8(output.stderr).unwrap();
     assert!(errors.contains("Swift Build crashed, so paron"), "{errors}");
+    assert!(errors.contains("error: Swift Build crashed\n"), "{errors}");
+    let runs = std::fs::read_to_string(folder.join("engine/runs")).unwrap();
+    assert_eq!(runs.lines().count(), 2);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// The words of the shell of Linux when the file of a script is still open for writing.
+#[cfg(unix)]
+#[test]
+fn a_busy_script_starts_swift_build_once_more() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("busy_engine");
+    let script = r#"#!/bin/sh
+runs="$(dirname "$0")/runs"
+echo run >> "$runs"
+[ $(wc -l < "$runs") -eq 1 ] || { echo '{"kind":"buildCompleted","result":"ok"}'; exit 0; }
+echo '{"kind":"taskStarted","id":7,"ruleInfo":"PhaseScriptExecution Lint"}'
+echo '{"kind":"taskOutput","taskID":7,"data":"/bin/sh: 1: Script-1.sh: Text file busy"}'
+echo '{"kind":"taskComplete","id":7,"result":"failed"}'
+echo '{"kind":"buildCompleted","result":"failed"}'
+exit 1
+"#;
+    let output = build_with(script, &folder).output().unwrap();
+    let errors = String::from_utf8_lossy(&output.stderr);
     assert!(
-        errors.contains("error: Swift Build crashed again\n"),
+        errors.contains("a script did not start (Text file busy)"),
         "{errors}"
     );
     let runs = std::fs::read_to_string(folder.join("engine/runs")).unwrap();
-    assert_eq!(runs.lines().count(), 2);
+    assert_eq!(runs.lines().count(), 2, "{output:?}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

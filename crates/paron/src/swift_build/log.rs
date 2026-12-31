@@ -351,6 +351,28 @@ SwiftCompile Compiling (in target 'App' from project 'Hello')
     }
 
     #[test]
+    fn only_the_end_of_a_script_says_that_it_was_busy() {
+        let is_busy = |rule: &str, output: &str| {
+            let mut log = Log::new(true);
+            for line in [
+                format!(r#"{{"kind":"taskStarted","id":7,"ruleInfo":"{rule}"}}"#),
+                format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{output}"}}"#),
+                r#"{"kind":"taskComplete","id":7,"result":"failed"}"#.to_string(),
+            ] {
+                log.line(&line, &mut Vec::new()).unwrap();
+            }
+            log.has_busy_script()
+        };
+        let (script, busy) = (
+            "PhaseScriptExecution Lint",
+            "/bin/sh: 1: a.sh: Text file busy",
+        );
+        assert!(is_busy(script, &format!("{busy}\\n")));
+        assert!(!is_busy(script, &format!("{busy}\\nerror: no lint\\n")));
+        assert!(!is_busy("CompileC a.o", &format!("{busy}\\n")));
+    }
+
+    #[test]
     fn quiet_prints_only_the_problems() {
         let expected = "\
 warning: no architectures (in target 'App' from project 'Hello')
