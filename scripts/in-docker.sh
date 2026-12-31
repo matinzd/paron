@@ -4,7 +4,7 @@
 # The tree is copied in with `docker cp` rather than bind-mounted: a bind mount
 # has served stale pages to `make`, which produced contradictory results.
 # The copy has what `git add -A` would take: also files that are changed or new, and nothing that
-# `.gitignore` names, such as `target`, which is for another system, or other worktrees.
+# git ignores, such as `target`, which is for another system.
 #
 #   scripts/in-docker.sh make test
 #   IMAGE=paron-linux:latest PLATFORM=linux/arm64 scripts/in-docker.sh bash
@@ -20,16 +20,19 @@ fi
 
 cid=
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"; [ -z "$cid" ] || docker rm -f "$cid" >/dev/null 2>&1' EXIT INT TERM
+trap 'rm -rf "$tmp"; [ -z "$cid" ] || docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT INT TERM
 
-# An index of its own leaves the one of the user alone.
-tree=$(
-    export GIT_INDEX_FILE="$tmp/index"
-    git read-tree HEAD
-    git add -A
-    git write-tree
+# The index and the new objects are in the temporary folder, so the repository stays as it is.
+path_in_git() { git rev-parse --path-format=absolute --git-path "$1"; }
+mkdir "$tmp/objects"
+cp "$(path_in_git index)" "$tmp/index"
+(
+    GIT_ALTERNATE_OBJECT_DIRECTORIES=$(path_in_git objects)
+    export GIT_ALTERNATE_OBJECT_DIRECTORIES
+    export GIT_OBJECT_DIRECTORY="$tmp/objects" GIT_INDEX_FILE="$tmp/index"
+    git -c advice.addEmbeddedRepo=false add -A
+    git archive --prefix=ws/ -o "$tmp/ws.tar" "$(git write-tree)"
 )
-git archive --prefix=ws/ -o "$tmp/ws.tar" "$tree"
 
 cid=$(docker run -d --platform "$PLATFORM" "$IMAGE" sleep 3600)
 docker cp -q - "$cid":/ <"$tmp/ws.tar"

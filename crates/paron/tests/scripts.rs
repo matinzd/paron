@@ -31,17 +31,27 @@ fn the_container_gets_the_files_that_git_would_take() {
     }
     git(&tree, &["add", "."]);
     git(&tree, &["commit", "-qm", "a"]);
+    // One that git ignores, but that the user wants in the next commit.
+    fs::write(tree.join("target/wanted"), "new").unwrap();
+    git(&tree, &["add", "-f", "target/wanted"]);
     fs::write(tree.join("changed"), "new").unwrap();
     fs::remove_file(tree.join("deleted")).unwrap();
     fs::write(tree.join("added"), "new").unwrap();
     fs::write(tree.join("target/program"), "for another system").unwrap();
-    let before = git(&tree, &["status", "--short"]);
+    let state = || {
+        (
+            git(&tree, &["status", "--short"]),
+            git(&tree, &["count-objects"]),
+        )
+    };
+    let before = state();
 
-    // A `docker` that only keeps the archive it gets.
+    // A `docker` that only keeps the archive it gets, and says where it goes to.
     let docker = out.join("docker");
     let text = format!(
-        "#!/bin/sh\nif [ \"$1\" = cp ]; then cat >'{}'; fi\necho container\n",
-        out.join("ws.tar").display()
+        "#!/bin/sh\nif [ \"$1\" = cp ]; then cat >'{0}/ws.tar'; echo \"$@\" >'{0}/copied'; fi\n\
+         echo container\n",
+        out.display()
     );
     fs::write(&docker, text).unwrap();
     fs::set_permissions(&docker, fs::Permissions::from_mode(0o755)).unwrap();
@@ -55,6 +65,8 @@ fn the_container_gets_the_files_that_git_would_take() {
         .unwrap();
     assert!(output.status.success(), "{output:?}");
 
+    let copied = fs::read_to_string(out.join("copied")).unwrap();
+    assert_eq!(copied, "cp -q - container:/\n");
     let unpacked = Command::new("tar")
         .args(["-xf", "ws.tar"])
         .current_dir(&out)
@@ -65,8 +77,10 @@ fn the_container_gets_the_files_that_git_would_take() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     names.sort();
-    assert_eq!(names, [".gitignore", "added", "changed", "same"]);
+    assert_eq!(names, [".gitignore", "added", "changed", "same", "target"]);
+    assert!(out.join("ws/target/wanted").is_file());
+    assert!(!out.join("ws/target/program").exists());
     assert_eq!(fs::read_to_string(out.join("ws/changed")).unwrap(), "new");
-    assert_eq!(git(&tree, &["status", "--short"]), before);
+    assert_eq!(state(), before);
     fs::remove_dir_all(&out).unwrap();
 }
