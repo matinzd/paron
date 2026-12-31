@@ -556,10 +556,12 @@ fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<Strin
 }
 
 /// The configuration to build: `-configuration`, or the one that the scheme has for the action, or
-/// the default of the project.
+/// the default of the project. Xcode also takes the default for a name that the project does not have.
 fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
     if let Some(name) = &invocation.configuration {
-        return name.clone();
+        let known = project.configuration_names().contains(name);
+        let default = project.default_configuration().filter(|_| !known);
+        return default.unwrap_or_else(|| name.clone());
     }
     let archive = invocation.action == Action::Archive;
     let scheme = invocation.scheme.as_deref();
@@ -673,6 +675,16 @@ pub fn run(args: &[String]) -> i32 {
             println!("    {name} = {value}");
         }
         println!();
+    }
+
+    if let Some(name) = invocation.configuration.as_ref().filter(|_| is_of_build) {
+        let used = configuration_of(&project, &invocation);
+        if used != *name {
+            eprintln!(
+                "paron: warning: the project has no configuration '{name}', so this takes its \
+                 default, '{used}'"
+            );
+        }
     }
 
     match invocation.action {
@@ -1709,7 +1721,12 @@ mod tests {
                 archive,
                 "{names:?} {default}"
             );
-            assert_eq!(chosen(&["-configuration", "Own"]), "Own");
+            for how in ["-target", "-scheme"] {
+                let own = [how, "App", "-configuration", names[1]];
+                assert_eq!(chosen(&own), names[1]);
+                let unknown = [how, "App", "-configuration", "Own"];
+                assert_eq!(chosen(&unknown), target, "{names:?} {default}");
+            }
         }
     }
 

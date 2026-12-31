@@ -27,7 +27,7 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 | `-workspace <path>` | A workspace, in the place of a project. It needs `-scheme` |
 | `-target <name>` | The target. Not needed when the project has only one |
 | `-scheme <name>` | Builds the targets of a scheme |
-| `-configuration <name>` | The configuration. Without it, Paron takes the one of the scheme, or the default of the project |
+| `-configuration <name>` | The configuration. Without it, Paron takes the one of the scheme, or the default of the project. For a name that the project does not have, it takes the default too, as Xcode does, with a warning |
 | `-sdk <name>` | `iphoneos` or `iphonesimulator`. Without it, the project chooses |
 | `-derivedDataPath <path>` | The folder for all results. The default is `.build` beside the project |
 | `-archivePath <path>` | The folder for the archive |
