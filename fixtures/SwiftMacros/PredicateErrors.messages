@@ -2,3 +2,11 @@
 6:70: error: The hasPrefix(_:) function is not supported in this predicate
 7:56: error: Member access without an explicit base is not supported in this predicate
 8:30: error: The localizedCaseInsensitiveContains(_:) function is not supported in this predicate
+11:30: error: The localizedCaseInsensitiveCompare(_:) function is not supported in this predicate
+11:71: error: Member access without an explicit base is not supported in this predicate
+14:9: error: Predicate body may only contain one expression
+16:30: error: For-in loops are not supported in this predicate
+17:30: error: The '&' operator is not supported in this predicate
+18:9: error: #Predicate macro expansion requires a trailing closure
+19:36: error: The count(where:) function is not supported in this expression
+20:33: error: Mixing optional bindings with other conditions is not supported in this predicate

@@ -52,25 +52,24 @@ pub struct BuildTarget {
     pub sdk: PathBuf,
 }
 
-/// The plugins, by the name of the module that the SDK gives its macros.
-const PLUGINS: [(&str, &str); 5] = [
-    ("SwiftUIMacros", include_str!("macros/SwiftUIMacros.swift")),
-    (
-        "AppIntentsMacros",
-        include_str!("macros/AppIntentsMacros.swift"),
-    ),
-    (
-        "PreviewsMacros",
-        include_str!("macros/PreviewsMacros.swift"),
-    ),
+macro_rules! macros {
+    ($($file:literal)*) => { &[$(($file, include_str!(concat!("macros/", $file)))),*] };
+}
+
+/// The plugins, by the name of the module that the SDK gives its macros, with the names and the
+/// text of their files.
+///
+/// The macros of Foundation are the source of the Swift project, without a change. Its licence is
+/// the one of the modules for C++, `cxx/LICENSE.txt`.
+const PLUGINS: [(&str, &[(&str, &str)]); 5] = [
+    ("SwiftUIMacros", macros!("SwiftUIMacros.swift")),
+    ("AppIntentsMacros", macros!("AppIntentsMacros.swift")),
+    ("PreviewsMacros", macros!("PreviewsMacros.swift")),
     (
         "FoundationMacros",
-        include_str!("macros/FoundationMacros.swift"),
+        macros!("FoundationMacros/PredicateMacro.swift" "FoundationMacros/BundleMacro.swift"),
     ),
-    (
-        "SwiftDataMacros",
-        include_str!("macros/SwiftDataMacros.swift"),
-    ),
+    ("SwiftDataMacros", macros!("SwiftDataMacros.swift")),
 ];
 
 /// The functions that clang calls, and that Apple's compiler has in a library.
@@ -196,7 +195,7 @@ impl Identity {
     /// the sources here.
     fn key(&self) -> String {
         let mut text = format!("{}\n{}\n{SCHEMAS}", self.version, self.resources.display());
-        for (_, source) in PLUGINS {
+        for (_, source) in PLUGINS.iter().flat_map(|(_, sources)| *sources) {
             text += source;
         }
         text += &CXX_HEADERS.concat();
@@ -338,20 +337,8 @@ fn make_resources(folder: &Path, toolchain: &Path) -> io::Result<()> {
 fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<(), String> {
     eprintln!("paron: compiling the macros of Apple's frameworks for this Swift toolchain, once");
     let host = toolchain.join("host");
-    let original = host.join("plugins/libFoundationMacros.so");
-    let constants = format!(
-        "let toolchainPlugin = {:?}\nlet appSchemas = {SCHEMAS:?}\n",
-        original.display().to_string()
-    );
-    let compile = |module: &str, source: &str| -> Result<(), String> {
-        let sources = folder.join(module);
-        let write = |name: &str, text: &str| {
-            fs::write(sources.join(name), text)
-                .map_err(|error| format!("{}: {error}", sources.join(name).display()))
-        };
-        fs::create_dir_all(&sources).map_err(|error| format!("{}: {error}", sources.display()))?;
-        write("Macros.swift", source)?;
-        write("Constants.swift", &constants)?;
+    let constants = format!("let appSchemas = {SCHEMAS:?}\n");
+    let compile = |module: &str, sources: &[(&str, &str)]| -> Result<(), String> {
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let mut arguments = [
             "-O",
@@ -362,14 +349,23 @@ fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<()
             "-lSwiftSyntaxBuilder",
             "-lSwiftSyntaxMacros",
             "-lSwiftDiagnostics",
+            "-lSwiftIfConfig",
+            // The source of Foundation has this for the macros that Apple ships. Without it, they
+            // are the ones for the Foundation of Linux.
+            "-DFOUNDATION_FRAMEWORK",
             "-module-name",
             module,
         ]
         .map(String::from)
         .to_vec();
         arguments.extend(["-I".to_string(), text(&host), "-L".to_string(), text(&host)]);
-        arguments.push(text(&sources.join("Macros.swift")));
-        arguments.push(text(&sources.join("Constants.swift")));
+        for (name, source) in sources.iter().chain(&[("Constants.swift", &*constants)]) {
+            let file = folder.join(module).join(name);
+            let failed = |error: io::Error| format!("{}: {error}", file.display());
+            fs::create_dir_all(file.parent().unwrap_or(folder)).map_err(failed)?;
+            fs::write(&file, source).map_err(failed)?;
+            arguments.push(text(&file));
+        }
         arguments.extend(["-o".to_string(), text(&plugin(folder, module))]);
         let output = run(swiftc, &arguments)?;
         if output.status.success() {
@@ -383,7 +379,8 @@ fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<()
         ))
     };
     std::thread::scope(|scope| {
-        let threads = PLUGINS.map(|(module, source)| scope.spawn(move || compile(module, source)));
+        let threads =
+            PLUGINS.map(|(module, sources)| scope.spawn(move || compile(module, sources)));
         threads.into_iter().try_for_each(|thread| {
             thread
                 .join()

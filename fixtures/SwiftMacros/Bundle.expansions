@@ -1,0 +1,4 @@
+@__swiftmacro_1m0017Bundleswift_yEEFcfMX9_8_6bundlefMf_.swift
+------------------------------
+unsafe Bundle(_dsoHandle: #dsohandle) ?? .main
+------------------------------

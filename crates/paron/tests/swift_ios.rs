@@ -244,12 +244,13 @@ mod linux {
         }
         let dumped = run(&mut dump(&modules, Path::new("Animatable.swift")));
         assert_same_expansions(&dumped, "AnimatableValues");
-        // The `Foundation` of this machine does not have the functions in this one, so the
-        // compiler refuses the code. The code is what Apple's macro makes.
-        let dumped = dump(&modules, Path::new("PredicateText.swift"))
-            .output()
-            .unwrap();
-        assert_same_expansions(&String::from_utf8_lossy(&dumped.stderr), "PredicateText");
+        // The `Foundation` of this machine does not have the functions in these, so the
+        // compiler refuses the code. The code is what Apple's macros make.
+        for name in ["PredicateText", "PredicateNested", "Bundle"] {
+            let source = format!("{name}.swift");
+            let dumped = dump(&modules, Path::new(&source)).output().unwrap();
+            assert_same_expansions(&String::from_utf8_lossy(&dumped.stderr), name);
+        }
     }
 
     #[test]
@@ -355,7 +356,7 @@ struct Place: Codable { var x = 1 }
             .arg(&source));
     }
 
-    /// The source here has to be the one of the toolchain: `scripts/update-cxx-modules.sh`.
+    /// The source here has to be the one of the toolchain: `scripts/update-swift-sources.sh`.
     #[test]
     fn the_modules_for_cxx_are_the_ones_of_the_toolchain() {
         let swiftc = ["swiftc".to_string()];

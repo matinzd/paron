@@ -4,5 +4,6 @@ fixtures/AppShortcuts/*.actionsdata linguist-generated
 fixtures/AppIntents/*.swiftconstvalues linguist-generated
 # The source of the Swift project, as it is there.
 crates/paron/src/swift/cxx/** linguist-vendored
+crates/paron/src/swift/macros/FoundationMacros/** linguist-vendored
 # The libraries of the Swift project, as it makes them.
 crates/paron/src/swift/compatibility/** binary linguist-vendored

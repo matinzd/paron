@@ -33,25 +33,25 @@ The first build with a toolchain can take a few minutes, and the next ones are m
 compiles its macros and the modules for C++, and the compiler compiles the Swift modules of the SDK. They stay in
 `$XDG_CACHE_HOME/paron/swift`, or `~/.cache/paron/swift`. You can delete that folder.
 
-## The modules for C++
+## The source of the Swift project
 
-They are in the Swift project under the Apache licence 2.0, and are not changed here. With a new version
-of Swift, take them again:
+The modules for C++ and [the macros of Foundation](../crates/paron/src/swift/macros/FoundationMacros) are in the
+Swift project under the Apache licence 2.0, and are not changed here. With a new version of Swift, take
+them again:
 
 ```sh
-scripts/update-cxx-modules.sh
+scripts/update-swift-sources.sh
 ```
 
-On Linux `cargo test` compiles them for Linux too, and compares their interface with the one in the
-toolchain. It fails when the versions are not the same.
+On Linux `cargo test` compiles the modules for C++ for Linux too, and compares their interface with the one
+in the toolchain. It fails when the versions are not the same.
 
 ## The macros
 
-Apple ships its macros as libraries for macOS, without source. The ones here were written to
-give the same code. `#Predicate`, `#Expression` and `#bundle` use the library of the Linux
-toolchain, and change the name of the module in what it makes. That library refuses three
-functions that Apple's accepts, so they are hidden from it and put back:
-`localizedStandardContains`, `localizedCompare` and `caseInsensitiveCompare`.
+Apple ships its macros as libraries for macOS. For most of them there is no source, and the ones here
+were written to give the same code. `#Predicate`, `#Expression` and `#bundle` are open source. The ones
+in the Linux toolchain are for the Foundation of Linux, so Paron compiles them again with the condition
+`FOUNDATION_FRAMEWORK`, which the source has for Apple's Foundation.
 
 | Module | Macros |
 | --- | --- |

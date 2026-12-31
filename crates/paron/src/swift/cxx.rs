@@ -1,7 +1,7 @@
 //! The modules `Cxx` and `CxxStdlib`, with which Swift uses C++.
 //!
 //! Xcode has them for iOS, and the toolchain for Linux has them only for Linux. They are a part of
-//! the Swift project, whose source of them is in `cxx/` (`scripts/update-cxx-modules.sh`). This
+//! the Swift project, whose source of them is in `cxx/` (`scripts/update-swift-sources.sh`). This
 //! compiles them for iOS, once for each toolchain.
 
 use std::fs;
