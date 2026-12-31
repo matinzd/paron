@@ -1484,6 +1484,7 @@ mod tests {
             ("OTHER_CFLAGS = -g -flto", true),
             ("OTHER_CPLUSPLUSFLAGS = -flto=thin", true),
             ("OTHER_CFLAGS = -DNAME=-flto", false),
+            ("OTHER_CFLAGS = -fno-lto -flto-jobs=4", false),
         ] {
             fs::write(folder.join("Below/a.xcconfig"), options).unwrap();
             let objects = crate::pif::read_without_packages(&project, &Scope::default());
