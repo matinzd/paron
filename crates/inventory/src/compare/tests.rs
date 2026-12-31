@@ -411,6 +411,11 @@ fn an_app_of_others_is_not_built_or_opened_here() {
         ),
         ("open-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
         ("build-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
+        (
+            "build-real-app-in-linux.sh",
+            Path::new("NoSuchApp"),
+            out.as_path(),
+        ),
     ] {
         let run = std::process::Command::new(Path::new("scripts").join(script))
             .args([first, second])

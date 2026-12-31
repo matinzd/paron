@@ -527,9 +527,9 @@ seven stopped there:
   in upper case.
 * **Standard Notes** does not build with Xcode 27.2 either.
 
-Now they are built every Sunday, but [on a Mac](#all-apps-on-the-macs-of-github). Apple's terms do not
-permit the SDK on a computer of another make ([more](APPLE.md)), so the Linux machines of GitHub cannot
-build them. A new fault that only Linux has can stay unseen in these apps.
+Now they are built every Sunday, but [on a Mac](#all-apps-on-the-macs-of-github), and only five small
+ones [on Linux too](#small-apps-on-linux): Actual Budget, Clendar, Phonetic, Seafile and a new app of
+React Native. A new fault that only Linux has can stay unseen in the others.
 
 ## What it costs
 
@@ -720,4 +720,23 @@ app has `scenes=no` in its file, and is opened as one that is built for iOS 26.
 
 ```sh
 gh workflow run real-apps.yml -f apps='Bark Tinode'   # some apps, at any time
+```
+
+### Small apps on Linux
+
+Apple's terms do not permit the SDK on a computer of another make ([more](APPLE.md)), so the Linux
+machines of GitHub cannot build an app. A Mac of GitHub can run Linux, and the SDK stays on it:
+
+1. A Linux machine makes a disk with Linux, `paron` for Linux, Swift Build and the tools of the apps, from
+   [`real-apps/Dockerfile`](../real-apps/Dockerfile). No SDK is in it.
+2. The Mac packs the SDK of its own Xcode with `paron sdk pack`, and starts Linux from the disk with QEMU.
+   `paron` builds the app there as on any Linux.
+3. The Mac opens the app in the simulator, as above, and is thrown away with the SDK.
+
+These Macs cannot start a virtual machine with the help of the processor, so QEMU imitates one. Phonetic
+takes 41 minutes there, and less than one on the same Mac without Linux. So only the five small apps are
+built like this every Sunday.
+
+```sh
+gh workflow run real-apps.yml -f apps=Phonetic -f linux=Phonetic   # on the Mac, and in Linux
 ```
