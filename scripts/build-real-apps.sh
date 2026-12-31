@@ -36,16 +36,22 @@ docker build -q -f real-apps/Dockerfile --build-arg PARON="${PARON_IMAGE:-paron-
     -t paron-real-apps . >/dev/null
 
 # A virtual machine passes these addresses on to programs that listen only on this computer, and to the
-# network at home. The names of servers still come from there.
+# network at home. INPUT is for the machine of Docker itself. Only its servers for names are open.
 network=paron-real-apps
 docker network inspect $network >/dev/null 2>&1 ||
     docker network create -o com.docker.network.bridge.name=$network $network >/dev/null
 docker run --rm --network host --cap-add NET_ADMIN paron-real-apps sh -euc '
-    rule() { iptables -C DOCKER-USER -i "$@" 2>/dev/null || iptables -I DOCKER-USER -i "$@"; }
+    rule() { iptables -C "$@" 2>/dev/null || iptables -I "$@"; }
+    rule INPUT -i "$0" -j REJECT
     for addresses in 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16; do
-        rule "$0" -d "$addresses" -j REJECT
+        rule DOCKER-USER -i "$0" -d "$addresses" -j REJECT
     done
-    for kind in udp tcp; do rule "$0" -p $kind --dport 53 -j ACCEPT; done' $network
+    for server in $(sed -n "s/^nameserver \([0-9.]*\)$/\1/p" /etc/resolv.conf); do
+        for kind in udp tcp; do
+            rule INPUT -i "$0" -d "$server" -p $kind --dport 53 -j ACCEPT
+            rule DOCKER-USER -i "$0" -d "$server" -p $kind --dport 53 -j ACCEPT
+        done
+    done' $network
 
 container=paron-real-app
 trap 'docker rm -f $container >/dev/null 2>&1 || true' EXIT

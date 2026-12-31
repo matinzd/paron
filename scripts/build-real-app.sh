@@ -41,7 +41,7 @@ if [ -n "$repository" ]; then
     git checkout -q FETCH_HEAD
 fi
 (prepare) >"$out/prepare.log" 2>&1 || {
-    echo "the steps before the build failed: $(reason "$out/prepare.log" '(^|[^a-z])[Ee]rror:|\[!\]')"
+    echo "the steps before the build failed: $(reason "$out/prepare.log" '[Ee]rror:|^npm error|\[!\]')"
     exit 1
 }
 

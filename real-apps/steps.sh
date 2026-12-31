@@ -9,15 +9,18 @@ change() { # <expression> <file>...
 
 is_linux() { [ "$(uname)" = Linux ]; }
 
-# `pod install` in a folder. docs/SWIFT_BUILD.md says why it needs these variables on Linux.
-pods() { # <folder>
-    cd "$1" || return
+# Run a command that is or that starts `pod install`. docs/SWIFT_BUILD.md says why it needs these
+# variables on Linux.
+with_pods() { # <command>...
     if is_linux; then
-        unset SWIFT_VERSION
-        PATH=$PATH:$PARON_TOOLS build_alias=aarch64-unknown-linux-gnu pod install
+        (unset SWIFT_VERSION && PATH=$PATH:$PARON_TOOLS build_alias=aarch64-unknown-linux-gnu "$@")
     else
-        pod install
+        "$@"
     fi
+}
+
+pods() { # <folder>
+    cd "$1" && with_pods pod install
 }
 
 # The steps for Expo of docs/SWIFT_BUILD.md, for each place where a package manager put a module.

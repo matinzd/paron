@@ -363,14 +363,15 @@ fn each_real_app_has_an_expected_result() {
     assert_eq!(names, expected);
 }
 
-/// The scripts of others must not run on the Mac of a person.
+/// The scripts of others must not run on the Mac of a person. There is no such app, so that this test
+/// starts nothing when the script does not refuse it.
 #[test]
 fn an_app_of_others_is_not_built_here() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let out = std::env::temp_dir().join(format!("paron-of-others-{}", std::process::id()));
     let run = std::process::Command::new("scripts/build-to-compare.sh")
         .arg(&out)
-        .arg("real-apps/Bark")
+        .arg("real-apps/NoSuchApp")
         .env_remove("RUNNER_ENVIRONMENT")
         .current_dir(folder)
         .output()
@@ -378,6 +379,5 @@ fn an_app_of_others_is_not_built_here() {
     assert!(!run.status.success());
     let error = String::from_utf8_lossy(&run.stderr);
     assert!(error.contains("only on the Macs of GitHub"), "{error}");
-    assert!(!out.join("Bark/source").exists());
     std::fs::remove_dir_all(out).unwrap();
 }

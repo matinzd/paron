@@ -4,7 +4,7 @@ repository=https://github.com/advplyr/audiobookshelf-app
 commit=2b64d4749a694d93a047c172ae30f791ed013c38
 prepare() {
     npm ci --no-audit --no-fund && npm run generate && npx cap copy ios &&
-        npx cap update ios && pods ios/App
+        with_pods npx cap update ios
 }
 folder=ios/App
 arguments="-workspace App.xcworkspace -scheme App IPHONEOS_DEPLOYMENT_TARGET=15.0"
