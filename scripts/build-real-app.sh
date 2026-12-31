@@ -3,8 +3,9 @@
 #
 #   scripts/build-real-app.sh <name> <folder for the logs and the app>
 #
-# On Linux, scripts/build-real-apps.sh starts this in a container for each app. On a Mac, it runs only on
-# one of GitHub (.github/workflows/real-apps.yml), after scripts/tools-of-linux.sh.
+# This runs the scripts of others, so on a Mac it runs only on one of GitHub
+# (.github/workflows/real-apps.yml), after scripts/tools-of-linux.sh. On Linux, use the container of
+# real-apps/Dockerfile.
 set -eu
 
 name=$1
@@ -44,10 +45,9 @@ done | $as_root tee -a /etc/hosts >/dev/null
 # There is no key for GitHub here, and some submodules have the address for one.
 git config --global url.https://github.com/.insteadOf git@github.com:
 
-work=/tmp/real-app
-mkdir -p $work/source
-# On a Mac, /tmp is a link.
-work=$(cd $work && pwd -P)
+# Not in /tmp: that is a link on a Mac, and the packager of React Native does not find its files there.
+work=$HOME/real-app
+mkdir -p "$work/source"
 paron tools "$work/tools" >/dev/null
 export PARON_TOOLS=$work/tools/Paron.xctoolchain/usr/bin
 cd "$work/source"

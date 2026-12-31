@@ -353,14 +353,10 @@ fn each_real_app_has_an_expected_result() {
     for line in lines {
         match line.split('\t').collect::<Vec<_>>()[..] {
             [name, "builds"] => expected.push(name.to_string()),
-            [name, "stops" | "stops on Linux", why, error]
-                if !why.is_empty() && !error.is_empty() =>
-            {
+            [name, "stops", why, error] if !why.is_empty() && !error.is_empty() => {
                 expected.push(name.to_string());
             }
-            _ => panic!(
-                "not `builds`, or `stops` or `stops on Linux`, why, and a part of the error: {line}"
-            ),
+            _ => panic!("not `builds`, or `stops`, why, and a part of the error: {line}"),
         }
     }
     expected.sort();
@@ -372,35 +368,30 @@ fn each_real_app_has_an_expected_result() {
 fn a_real_app_with_another_result_is_an_error() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let results = std::env::temp_dir().join(format!("paron-results-{}", std::process::id()));
-    let check = |system: &str, line: &str| {
+    let check = |line: &str| {
         std::fs::write(&results, line).unwrap();
         let run = std::process::Command::new("scripts/check-real-apps.sh")
-            .args([system.as_ref(), results.as_os_str()])
+            .arg(&results)
             .current_dir(&folder)
             .output()
             .unwrap();
         let text = String::from_utf8(run.stdout).unwrap();
         (run.status.success(), text)
     };
-    let macros = "IceCubes\tstops\t9\terror: external macro implementation type 'A.B'\n";
-    for (system, line) in [
-        ("Mac", "Bark\tbuilds\t9\t\n"),
-        ("Linux", "Bark\tbuilds\t9\t\n"),
-        ("Linux", macros),
-        ("Mac", "IceCubes\tbuilds\t9\t\n"),
-    ] {
-        let (is_good, text) = check(system, line);
-        assert!(is_good, "{system}: {line}{text}");
+    let refused =
+        "StandardNotes\tstops\t9\terror: call to consteval function 'fmt::x' is not constant\n";
+    for line in ["Bark\tbuilds\t9\t\n", refused] {
+        let (is_good, text) = check(line);
+        assert!(is_good, "{line}{text}");
     }
-    for (system, line, error) in [
-        ("Mac", "Bark\tstops\t9\tno\n", "says that it builds"),
-        ("Linux", "IceCubes\tbuilds\t9\t\n", "says that it stops"),
-        ("Linux", "IceCubes\tstops\t9\tno\n", "with another error"),
-        ("Mac", macros, "says that it builds"),
-        ("Mac", "NoSuchApp\tbuilds\t9\t\n", "does not have it"),
+    for (line, error) in [
+        ("Bark\tstops\t9\tno\n", "says that it builds"),
+        ("StandardNotes\tbuilds\t9\t\n", "says that it stops"),
+        ("StandardNotes\tstops\t9\tno\n", "with another error"),
+        ("NoSuchApp\tbuilds\t9\t\n", "does not have it"),
     ] {
-        let (is_good, text) = check(system, line);
-        assert!(!is_good && text.contains(error), "{system}: {line}{text}");
+        let (is_good, text) = check(line);
+        assert!(!is_good && text.contains(error), "{line}{text}");
     }
     std::fs::remove_file(results).unwrap();
 }

@@ -513,34 +513,23 @@ Sometimes a script does not start (`Text file busy`), because its file is still 
 another program that Swift Build starts at the same moment. The next build goes on where that one
 stopped, so `paron` starts Swift Build once more, with a warning.
 
-### Build them again
+### The apps of `real-apps`
 
-[`scripts/build-real-apps.sh`](../scripts/build-real-apps.sh) builds the apps of the folder
-[`real-apps`](../real-apps) on Linux, each in a container of its own, and compares the result with
-[`expected.tsv`](../real-apps/expected.tsv). It is an error when an app stops that has built before.
-When an app builds that has stopped before, or stops with another error, the list has to change. The
-folder for the results gets the logs and the apps. The tools are for a computer with arm64.
+The folder [`real-apps`](../real-apps) has more apps, and says for each where its sources are and what to
+do before a build. On 2026-12-31, all of them were built on Linux for the last time: 33 of 40. These
+seven stopped there:
 
-This runs the scripts of these projects and of all their packages. So give them a virtual machine that
-sees no folder and no key of your computer. The script also closes the way from the containers to your
-computer and its network: without that, they reach programs that listen only on `127.0.0.1` of a Mac.
-On a Mac with [Colima](https://github.com/abiosoft/colima):
+* **Ice Cubes and Wikipedia** use macros of Apple that are only for a Mac.
+* **Pocket Casts and Open edX** call SwiftGen in a script, and they bring it only for a Mac. The script of
+  Pocket Casts also needs the shell of a Mac. Xcode 27.2 refuses the code of Open edX too.
+* **KeePassium** imports CoreNFC in an app extension.
+* **Simplenote** has a data model in the oldest format, and includes a file whose name has other letters
+  in upper case.
+* **Standard Notes** does not build with Xcode 27.2 either.
 
-```sh
-colima start -p paron-apps --activate=false --vm-type vz --cpu 4 --memory 8 --disk 60 \
-    --mount none --ssh-agent=false --ssh-config=false
-export DOCKER_CONTEXT=colima-paron-apps
-docker volume create sdk
-docker build -f docker/Dockerfile.linux-build -t paron-linux .
-docker run --rm -i -v sdk:/root/.local/share/paron paron-linux sh -c \
-    'cat >/tmp/sdk.tar.gz && target/release/paron sdk install /tmp/sdk.tar.gz' <ios-sdk-27.2.tar.gz
-scripts/build-real-apps.sh target/real-apps          # all of the list, for many hours
-scripts/build-real-apps.sh target/real-apps Bark     # only one
-```
-
-[`SDK.md`](SDK.md) says how to make the archive with the SDK. Apple's terms do not permit the SDK on a
-computer of another make ([more](APPLE.md)), so this does not run on the Linux machines of GitHub. At
-the end, `colima delete -p paron-apps --data` removes the virtual machine with all that is in it.
+Now they are built every Sunday, but [on a Mac](#all-apps-on-the-macs-of-github). Apple's terms do not
+permit the SDK on a computer of another make ([more](APPLE.md)), so the Linux machines of GitHub cannot
+build them. A new fault that only Linux has can stay unseen in these apps.
 
 ## What it costs
 
@@ -713,17 +702,17 @@ this does not test them: the Swift compiler for Linux, the macros that `paron` a
 where the case of the letters counts.
 
 Three apps of others are compared in the same way ([workflow](../.github/workflows/real-apps.yml)): Bark,
-Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-apps) says for each where its
-sources are and what to do before a build. The first two have a fixed commit. The new app is made each
+Thunderbird, and a new app of React Native. The first two have a fixed commit. The new app is made each
 time, so its libraries can change. This runs the scripts of these projects, so the script does it only
 on the Macs of GitHub, which are thrown away afterwards.
 
 ### All apps on the Macs of GitHub
 
-Every Sunday, the same workflow builds each app of `expected.tsv` with `paron` on a Mac of its own, and
-opens it in the simulator of iOS 27. It is an error when an app gives another result than the list
-says, stops after its start, or shows nothing. The page of the run has a table and the first screens. An
-app that stops only on Linux has `stops on Linux` in the list.
+Every Sunday, the same workflow builds each app of [`expected.tsv`](../real-apps/expected.tsv) with
+`paron` on a Mac of its own, and opens it in the simulator of iOS 27. It is an error when an app gives
+another result than the list says, stops after its start, or shows nothing. When an app builds that has
+stopped before, or stops with another error, the list has to change. The page of the run has a table and
+the first screens.
 
 `paron` builds there with its own engine, as in the comparison, and the job stops when Apple's linker
 made the app. iOS 27 stops an app without scenes that is built with its SDK, also one from Xcode. Such an

@@ -1,13 +1,11 @@
 # What the real apps need for a build on Linux: Paron, Swift Build, and the tools of their projects.
-# scripts/build-real-apps.sh makes the image, for arm64. Apple's SDK is not in it.
+# It is for arm64, and Apple's SDK is not in it.
 ARG PARON=paron-linux
 ARG TOOLS=paron-linux-tools
 FROM $PARON AS paron
 
 FROM $TOOLS
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        # For the network of the containers.
-        iptables \
         # CocoaPods, the installs of npm packages, and scripts of the apps.
         ruby ruby-dev libffi-dev libsqlite3-dev zlib1g-dev python3 python3-venv python3-pip python3-setuptools \
         git-lfs gnupg jq openssh-client procps time xz-utils zip \

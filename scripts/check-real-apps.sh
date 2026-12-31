@@ -2,13 +2,13 @@
 # Compare the results of builds with real-apps/expected.tsv. Each other result is an error: then the
 # list has to change.
 #
-#   scripts/check-real-apps.sh <Linux or Mac> <file with lines of name, `builds` or `stops`, seconds, and the error>
+#   scripts/check-real-apps.sh <file with lines of name, `builds` or `stops`, seconds, and the error>
 set -eu
 
-awk -F '\t' -v on="$1" '
+awk -F '\t' '
     FNR == NR {
         if ($0 ~ /^#/) next
-        expected[$1] = $2 == "stops on Linux" ? (on == "Linux" ? "stops" : "builds") : $2
+        expected[$1] = $2
         part[$1] = $4
         next
     }
@@ -21,4 +21,4 @@ awk -F '\t' -v on="$1" '
         print "error: " $1 " stops with another error than \"" part[$1] "\""; changed = 1
     }
     END { print count["builds"] + 0 " of " FNR " build"; exit changed }
-' "$(dirname "$0")/../real-apps/expected.tsv" "$2"
+' "$(dirname "$0")/../real-apps/expected.tsv" "$1"
