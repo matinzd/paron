@@ -94,8 +94,8 @@ pub struct Request<'a> {
     pub targets: &'a [(PathBuf, String)],
     /// The configuration of the first project.
     pub configuration: &'a str,
-    /// The name that the build was given. Each project without it takes its own default.
-    pub named_configuration: &'a str,
+    /// The name for all projects. Each project without it takes its own default.
+    pub named_configuration: Option<&'a str>,
     pub simulator: bool,
     /// The SDK that `--sdk-root` names.
     pub sdk_root: Option<&'a Path>,
@@ -727,7 +727,7 @@ const NOT_POSSIBLE: [(&str, &str); 13] = [
 /// targets are not here.
 fn settings_of_targets<'a>(
     objects: &'a Value,
-    configuration: &str,
+    configuration: Option<&str>,
     scope: &Scope,
 ) -> Vec<(&'a Value, ResolvedSettings)> {
     let mut all = Vec::new();
@@ -743,7 +743,9 @@ fn settings_of_targets<'a>(
         };
         let own = project["targets"].as_array().map_or(&[][..], Vec::as_slice);
         let targets = contents(objects, "target").filter(|it| own.contains(&it["signature"]));
-        let configuration = &file.configuration_for(configuration);
+        let Some(configuration) = &file.configuration_for(configuration) else {
+            continue;
+        };
         // Swift Build reports what it cannot read.
         all.extend(targets.filter_map(|target| {
             let target = &target["contents"];
@@ -1471,7 +1473,7 @@ mod tests {
                 project: Path::new("/a/App.xcodeproj"),
                 targets: &[("/a/App.xcodeproj".into(), name.to_string())],
                 configuration: "Debug",
-                named_configuration: "Debug",
+                named_configuration: Some("Debug"),
                 simulator: true,
                 sdk_root: None,
                 deployment_target: None,
@@ -1597,7 +1599,11 @@ mod tests {
             let objects = crate::pif::read_without_packages(&project, &Scope::default())
                 .unwrap()
                 .objects;
-            let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
+            let found = not_possible(&settings_of_targets(
+                &objects,
+                Some("Debug"),
+                &Scope::default(),
+            ));
             assert_eq!(found, [("LLVM_LTO", NO_LTO)], "{kind}");
         }
         for (options, is_found) in [
@@ -1609,7 +1615,11 @@ mod tests {
             fs::write(folder.join("Below/a.xcconfig"), options).unwrap();
             let objects = crate::pif::read_without_packages(&project, &Scope::default());
             let objects = objects.unwrap().objects;
-            let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
+            let found = not_possible(&settings_of_targets(
+                &objects,
+                Some("Debug"),
+                &Scope::default(),
+            ));
             let expected = is_found.then_some((LTO, NO_LTO));
             assert_eq!(found, Vec::from_iter(expected), "{options}");
         }

@@ -279,43 +279,46 @@ fn each_project_without_the_configuration_takes_its_own_default() {
     }
     let folder = temporary("configurations");
     copy_example("SwiftBuild/TwoProjects", &folder);
-    for (project, name) in [("TwoProjects", "Other"), ("Lib/Lib", "Debug")] {
+    for (project, name, default) in [
+        ("TwoProjects", "Other", "Release"),
+        ("Lib/Lib", "Debug", "Debug"),
+    ] {
         let path = folder.join(format!("{project}.xcodeproj/project.pbxproj"));
         let text = std::fs::read_to_string(&path).unwrap();
         let says = r#"INFOPLIST_KEY_NSHumanReadableCopyright = "$(CONFIGURATION)";"#;
+        let default = format!("defaultConfigurationName = {default};");
         let changed = text
             .replace("name = Debug;", &format!("name = {name};"))
+            .replace("defaultConfigurationName = Release;", &default)
             .replace("MARKETING_VERSION = 1.0;", says);
         assert_ne!(text, changed);
         std::fs::write(path, changed).unwrap();
     }
     let products = folder.join("products");
-    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
-        .args(["xcodebuild", "-sdk", "iphonesimulator", "-quiet"])
-        .args(["-configuration", "Debug", "-scheme", "TwoProjects"])
-        .arg("-workspace")
-        .arg(folder.join("TwoProjects.xcworkspace"))
-        .arg(format!("CONFIGURATION_BUILD_DIR={}", products.display()))
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let warning = "the project TwoProjects has no configuration 'Debug'";
-    assert!(String::from_utf8_lossy(&output.stderr).contains(warning));
-    let configuration = |product: &str| {
-        let info = std::fs::read(products.join(product).join("Info.plist")).unwrap();
-        let Plist::Dict(info) = parse_any(&info).unwrap() else {
-            panic!("{product} has no dictionary");
-        };
-        info.get("NSHumanReadableCopyright").cloned().unwrap()
+    let build = |container: &str, file: &str, how: &str, given: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "-sdk", "iphonesimulator", "-quiet"])
+            .args([how, "TwoProjects", "-configuration", given, container])
+            .arg(folder.join(file))
+            .arg(format!("CONFIGURATION_BUILD_DIR={}", products.display()))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let warning = format!("the project TwoProjects has no configuration '{given}'");
+        assert!(String::from_utf8_lossy(&output.stderr).contains(&warning));
+        ["TwoProjects.app", "Words.framework"].map(|product| {
+            let info = std::fs::read(products.join(product).join("Info.plist")).unwrap();
+            let Plist::Dict(info) = parse_any(&info).unwrap() else {
+                panic!("{product} has no dictionary");
+            };
+            let said = info.get("NSHumanReadableCopyright").unwrap();
+            said.as_str_value().unwrap().to_string()
+        })
     };
-    assert_eq!(
-        configuration("TwoProjects.app"),
-        Plist::String("Release".into())
-    );
-    assert_eq!(
-        configuration("Words.framework"),
-        Plist::String("Debug".into())
-    );
+    let with_scheme = build("-workspace", "TwoProjects.xcworkspace", "-scheme", "Debug");
+    assert_eq!(with_scheme, ["Release", "Debug"]);
+    let with_target = build("-project", "TwoProjects.xcodeproj", "-target", "Nope");
+    assert_eq!(with_target, ["Release", "Debug"]);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

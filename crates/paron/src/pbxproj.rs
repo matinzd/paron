@@ -122,10 +122,10 @@ impl PbxProject {
 
     /// The configuration that Xcode takes in this project for a name: the one with the name, or the
     /// default when there is none.
-    pub fn configuration_for(&self, name: &str) -> String {
-        let is_known = self.configuration_names().iter().any(|it| it == name);
-        let default = self.default_configuration().filter(|_| !is_known);
-        default.unwrap_or_else(|| name.to_string())
+    pub fn configuration_for(&self, name: Option<&str>) -> Option<String> {
+        let mut names = self.configuration_names().into_iter();
+        let known = names.find(|it| Some(it.as_str()) == name);
+        known.or_else(|| self.default_configuration())
     }
 
     /// The default of a list of configurations: the one it names, or `Release`, or the first one.

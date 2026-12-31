@@ -323,6 +323,11 @@ impl Invocation {
         crate::scheme::load(self.scheme_folder(), self.scheme.as_deref()?)
     }
 
+    /// A target is stronger than a scheme.
+    fn builds_scheme(&self) -> bool {
+        self.scheme.is_some() && self.target.is_none()
+    }
+
     /// The name of the folder for an archive: the scheme, or else the target.
     fn archive_name<'a>(&'a self, target: &'a str) -> Option<&'a str> {
         let is_archive = self.action == Action::Archive;
@@ -558,24 +563,39 @@ fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<Strin
 /// The configuration to build: `-configuration`, or the one that the scheme has for the action, or
 /// the default of the project. Xcode also takes the default for a name that the project does not have.
 fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
-    if let Some(name) = &invocation.configuration {
-        return project.configuration_for(name);
-    }
-    let archive = invocation.action == Action::Archive;
-    let scheme = invocation.scheme.as_deref();
-    let from_scheme = scheme.filter(|_| invocation.target.is_none()).map(|_| {
-        let scheme = invocation.scheme().unwrap_or_default();
-        // The other names are what Xcode takes when a scheme does not say, or has no file.
-        if archive {
-            scheme.archive_configuration.unwrap_or("Release".into())
-        } else {
-            scheme.launch_configuration.unwrap_or("Debug".into())
-        }
+    // What Xcode takes when a scheme does not say, or has no file.
+    let usual = match invocation.action {
+        Action::Archive => "Release",
+        _ => "Debug",
+    };
+    let of_scheme = invocation.builds_scheme().then(|| {
+        let name = configuration_of_scheme(invocation);
+        name.unwrap_or_else(|| usual.to_string())
     });
-    from_scheme
-        .filter(|name| project.configuration_names().contains(name))
-        .or_else(|| project.default_configuration())
-        .unwrap_or_else(|| "Debug".to_string())
+    let named = invocation.configuration.clone().or(of_scheme);
+    let chosen = project.configuration_for(named.as_deref());
+    chosen.or(named).unwrap_or_else(|| "Debug".to_string())
+}
+
+/// The configuration that the file of the scheme names for the action.
+fn configuration_of_scheme(invocation: &Invocation) -> Option<String> {
+    let scheme = invocation.scheme().unwrap_or_default();
+    match invocation.action {
+        Action::Archive => scheme.archive_configuration,
+        _ => scheme.launch_configuration,
+    }
+}
+
+/// The name that Xcode gives to its engine for all projects of the build. With a scheme, it is a
+/// name that the project can be without. With a target there is none then, or when nobody named one.
+fn named_configuration(project: &PbxProject, invocation: &Invocation) -> Option<String> {
+    let named = invocation.configuration.clone();
+    if invocation.builds_scheme() {
+        let named = named.or_else(|| configuration_of_scheme(invocation));
+        Some(named.unwrap_or_else(|| configuration_of(project, invocation)))
+    } else {
+        named.filter(|name| project.configuration_names().contains(name))
+    }
 }
 
 /// What to say when the project does not have the configuration of the command line.
@@ -1279,6 +1299,7 @@ fn with_request<T>(
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let targets = targets_of(project, invocation)?;
     let configuration = &configuration_of(project, invocation);
+    let named_configuration = named_configuration(project, invocation);
     let settings = settings_of_build(project, invocation, &targets)?;
     let setting = |name| settings.as_ref().and_then(|it| it.non_empty(name));
     let sdk = sdk_of_build(invocation, settings.as_ref())?;
@@ -1296,7 +1317,7 @@ fn with_request<T>(
         },
         targets: &targets,
         configuration,
-        named_configuration: invocation.configuration.as_ref().unwrap_or(configuration),
+        named_configuration: named_configuration.as_deref(),
         simulator,
         sdk_root: invocation.sdk_root.as_deref(),
         deployment_target: setting("IPHONEOS_DEPLOYMENT_TARGET"),
@@ -1737,6 +1758,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Measured with builds of Xcode 27.2, by the folders and settings of a library and of packages.
+    #[test]
+    fn a_target_passes_no_unknown_configuration_to_the_other_projects() {
+        let project = PbxProject::parse(
+            br#"{ objects = {
+                P = { isa = PBXProject; buildConfigurationList = L; };
+                L = { isa = XCConfigurationList; buildConfigurations = (A, B); };
+                A = { isa = XCBuildConfiguration; name = DebugProd; };
+                B = { isa = XCBuildConfiguration; name = ReleaseProd; };
+            }; rootObject = P; }"#,
+        )
+        .unwrap();
+        let named = |how: &str, name: Option<&str>| {
+            let mut list = vec!["-project", "/nonexistent/App.xcodeproj", how, "App"];
+            list.extend(name.iter().flat_map(|name| ["-configuration", name]));
+            named_configuration(&project, &parse(&args(&list)).unwrap())
+        };
+        let known = Some("ReleaseProd");
+        assert_eq!(named("-target", known).as_deref(), known);
+        assert_eq!(named("-scheme", known).as_deref(), known);
+        assert_eq!(named("-target", Some("Debug")), None);
+        assert_eq!(named("-scheme", Some("Debug")).as_deref(), Some("Debug"));
+        assert_eq!(named("-target", None), None);
     }
 
     #[test]
