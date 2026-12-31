@@ -188,6 +188,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let file = write("mac-paths.sh", &mac_paths())?;
         settings.insert("BASH_ENV".to_string(), file.display().to_string());
         add_libraries(&mut settings, &own.join("libraries"))?;
+        keep_code_for_tests(&mut settings);
     }
     let scope = Scope {
         products_dir: Some(folders.products_of(request)),
@@ -625,6 +626,17 @@ fn add_libraries(settings: &mut Settings, folder: &Path) -> Result<(), String> {
     let name = "$(PARON_LIBRARY_FOR_$(IPHONEOS_DEPLOYMENT_TARGET:base))";
     add_words(settings, "OTHER_LDFLAGS", [name]);
     Ok(())
+}
+
+/// With `ENABLE_TESTABILITY`, a program keeps code that only its tests use. Swift Build gives
+/// `-rdynamic` to clang for it, and clang gives `-export_dynamic` to the linker. But it leaves that out
+/// without a message when it does not know the version of the linker.
+fn keep_code_for_tests(settings: &mut Settings) {
+    for (is_on, options) in [("YES", "-Xlinker -export_dynamic"), ("NO", "")] {
+        settings.insert(format!("PARON_EXPORT_{is_on}"), options.to_string());
+    }
+    let name = "$(PARON_EXPORT_$(LD_EXPORT_GLOBAL_SYMBOLS))";
+    add_words(settings, "OTHER_LDFLAGS", [name]);
 }
 
 fn add_swift(settings: &mut Settings, toolchain: &Toolchain, sdk: &IosSdk) -> Result<(), String> {
@@ -1358,6 +1370,17 @@ mod tests {
         assert_eq!(without.get(&name).map(String::as_str), value);
         let own = Settings::from([(name.clone(), "YES".to_string())]);
         assert_eq!(settings(&own, Path::new("/cache"))[&name], "YES");
+    }
+
+    #[test]
+    fn code_for_tests_stays_in_the_program() {
+        let mut settings = Settings::new();
+        keep_code_for_tests(&mut settings);
+        let expected = "$(inherited) $(PARON_EXPORT_$(LD_EXPORT_GLOBAL_SYMBOLS))";
+        assert_eq!(settings["OTHER_LDFLAGS"], expected);
+        for (value, options) in [("YES", "-Xlinker -export_dynamic"), ("NO", "")] {
+            assert_eq!(settings[&format!("PARON_EXPORT_{value}")], options);
+        }
     }
 
     #[test]
