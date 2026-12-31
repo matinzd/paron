@@ -31,7 +31,7 @@ PocketCasts	builds
 RocketChat	builds
 Seafile	builds
 Sill	builds
-Simplenote	stops	The oldest format of a data model, and the name of an included file in other letters	Version.public.xcconfig
+Simplenote	stops	The oldest format of a data model	Could not determine generated file paths for Core Data code generation
 StandardNotes	stops	Xcode 27.2 refuses it too	call to consteval function 'fmt::
 Swiftfin	builds
 SwiftHub	builds
