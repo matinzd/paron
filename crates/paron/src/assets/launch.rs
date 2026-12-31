@@ -195,6 +195,13 @@ fn size_of(file: &[u8]) -> Option<(f64, f64)> {
     Some((f64::from(width), f64::from(height)))
 }
 
+/// Whether a picture has the wanted size. The library for PDF files counts with 32 bits, so a box that
+/// does not start at a whole number is not exact.
+fn is_size((width, height): (f64, f64), wanted: (u32, u32)) -> bool {
+    let is_same = |is: f64, wanted: u32| (is - f64::from(wanted)).abs() < 0.001;
+    is_same(width, wanted.0) && is_same(height, wanted.1)
+}
+
 pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, String> {
     let mut out = Compiled::default();
     let contents = contents(set)?;
@@ -264,7 +271,7 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             continue;
         };
         let wanted = place.pixels(scale, is_full_screen(image));
-        if (width, height) != (f64::from(wanted.0), f64::from(wanted.1)) {
+        if !is_size((width, height), wanted) {
             has_other = true;
             out.warnings.push(format!(
                 "{file} is {width}x{height} but should be {}x{}: left out",
@@ -622,6 +629,9 @@ pub(crate) mod tests {
         // The part that is cut off counts too, and nothing is rounded.
         let cropped = pdf("/MediaBox [0 0 768.5 1024] /CropBox [0 0 100 100]");
         assert_eq!(size_of(&cropped), Some((768.5, 1024.0)));
+        let moved = pdf("/MediaBox [100.2 0 868.2 1024]");
+        assert!(is_size(size_of(&moved).unwrap(), (768, 1024)));
+        assert!(!is_size((768.5, 1024.0), (768, 1024)));
         let gif = compile_pad("gif.png", (0, 1)).unwrap();
         let message = "gif.png is not a PNG file, which is not supported here: left out";
         assert_eq!(outcome(&gif), (vec![], vec![message]));
