@@ -24,17 +24,14 @@ repository=
 configuration=Debug
 # shellcheck source=real-apps/steps.sh
 . real-apps/steps.sh
+is_linux || on_a_mac_of_github "$name"
 # shellcheck source=real-apps/Bark.sh
 . "real-apps/$name.sh"
 
 export CI=1 COCOAPODS_DISABLE_STATS=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 EXPO_NO_TELEMETRY=1 \
     SENTRY_DISABLE_AUTO_UPLOAD=true
 as_root=
-if is_linux; then
-    paron tools /opt/paron-tools >/dev/null
-    export PARON_TOOLS=/opt/paron-tools/Paron.xctoolchain/usr/bin
-else
-    on_a_mac_of_github "$name"
+if ! is_linux; then
     # Without it, Xcode would build.
     : "${PARON_SWIFT_BUILD:?the folder with the Swift Build of Paron}"
     as_root=sudo
@@ -51,6 +48,8 @@ work=/tmp/real-app
 mkdir -p $work/source
 # On a Mac, /tmp is a link.
 work=$(cd $work && pwd -P)
+paron tools "$work/tools" >/dev/null
+export PARON_TOOLS=$work/tools/Paron.xctoolchain/usr/bin
 cd "$work/source"
 if [ -n "$repository" ]; then
     git init -q

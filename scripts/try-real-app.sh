@@ -8,11 +8,14 @@
 set -eu
 
 name=$1
-out=$2
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/tools-of-linux.sh
 . scripts/tools-of-linux.sh
-export PATH="$PWD/target/release:$PATH"
+# The packages of some apps install a gem, which the Ruby of macOS refuses.
+PATH="$PWD/target/release:$(brew --prefix ruby)/bin:$PATH"
+export PATH
 
 start=$SECONDS
 error=$(scripts/build-real-app.sh "$name" "$out" </dev/null 2>&1) && result=builds || result=stops

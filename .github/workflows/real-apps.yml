@@ -19,8 +19,9 @@ on:
 permissions:
   contents: read
 
+# A run by hand does not stop the one of Sunday.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -87,14 +88,15 @@ jobs:
       # As in real-apps/Dockerfile.
       - run: npm install -g --force corepack && corepack enable
       - name: Build the app with Paron and open it
-        run: scripts/try-real-app.sh "$APP" "$RUNNER_TEMP/result"
+        run: scripts/try-real-app.sh "$APP" "$RUNNER_TEMP/results/$APP"
       - if: always()
-        run: rm -f "$RUNNER_TEMP/result/app.tar" && df -h /System/Volumes/Data
+        run: rm -f "$RUNNER_TEMP/results/$APP/app.tar" && df -h /System/Volumes/Data
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: app-${{ matrix.app }}
-          path: ${{ runner.temp }}/result
+          # With the folder of the app in it.
+          path: ${{ runner.temp }}/results
           retention-days: 14
 
   report:
@@ -110,9 +112,8 @@ jobs:
         with:
           pattern: app-*
           path: apps
-      - run: |
-          for folder in apps/app-*; do mv "$folder" "apps/${folder#apps/app-}"; done
-          scripts/report-real-apps.sh apps >>"$GITHUB_STEP_SUMMARY"
+          merge-multiple: true
+      - run: scripts/report-real-apps.sh apps >>"$GITHUB_STEP_SUMMARY"
       # Without an archive, a browser opens it without a download.
       - uses: actions/upload-artifact@v7
         with:

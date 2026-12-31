@@ -538,9 +538,9 @@ scripts/build-real-apps.sh target/real-apps          # all of the list, for many
 scripts/build-real-apps.sh target/real-apps Bark     # only one
 ```
 
-[`SDK.md`](SDK.md) says how to make the archive with the SDK. The SDK must not go to a server
-([why](APPLE.md)), so GitHub's Linux machines cannot do this. At the end, `colima delete -p paron-apps
---data` removes the virtual machine with all that is in it.
+[`SDK.md`](SDK.md) says how to make the archive with the SDK. Apple's terms do not permit the SDK on a
+computer of another make ([more](APPLE.md)), so this does not run on the Linux machines of GitHub. At
+the end, `colima delete -p paron-apps --data` removes the virtual machine with all that is in it.
 
 ## What it costs
 

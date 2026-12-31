@@ -15,11 +15,12 @@ for folder in *; do
         echo "| $folder | no result | | |"
         continue
     fi
-    IFS=$'\t' read -r _ result seconds error <"$folder/result.tsv"
+    IFS=$'\t' read -r _ result _ error <"$folder/result.tsv"
+    minutes=$(awk -F '\t' '{ print int($3 / 60) }' "$folder/result.tsv")
     starts=
     [ "$result" = stops ] || starts=no
     [ ! -f "$folder/starts" ] || starts=yes
-    echo "| $folder | $result${error:+: \`${error//[\`|]/ }\`} | $((seconds / 60)) | $starts |"
+    echo "| $folder | $result${error:+: \`${error//[\`|]/ }\`} | $minutes | $starts |"
 done
 {
     echo '<!doctype html><meta charset="utf-8"><title>Real apps</title>'

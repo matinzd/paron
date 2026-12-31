@@ -419,7 +419,12 @@ fn an_app_of_others_is_not_built_or_opened_here() {
             Path::new("real-apps/NoSuchApp"),
         ),
         ("open-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
+        ("build-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
     ] {
+        // On Linux, it runs in a container.
+        if cfg!(target_os = "linux") && script == "build-real-app.sh" {
+            continue;
+        }
         let run = std::process::Command::new(Path::new("scripts").join(script))
             .args([first, second])
             .env_remove("RUNNER_ENVIRONMENT")
