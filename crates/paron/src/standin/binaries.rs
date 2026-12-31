@@ -83,12 +83,13 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
 }
 
 /// The tools of LLVM that a build needs, besides the linker. `paron doctor` looks for them.
-pub(crate) const LLVM_TOOLS: [&str; 6] = [
+pub(crate) const LLVM_TOOLS: [&str; 7] = [
     "dsymutil",
     "llvm-ar",
     "llvm-bitcode-strip",
     "llvm-libtool-darwin",
     "llvm-lipo",
+    "llvm-nm",
     "llvm-strip",
 ];
 
