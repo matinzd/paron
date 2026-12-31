@@ -8,3 +8,4 @@ prepare() {
         pods .
 }
 arguments="-workspace Tinodios.xcworkspace -scheme Tinodios IPHONEOS_DEPLOYMENT_TARGET=15.0"
+scenes=no

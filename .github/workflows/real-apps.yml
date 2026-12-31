@@ -1,12 +1,20 @@
 name: Real apps
 
-# On a Mac: builds a few apps of others with Paron and with Xcode, and compares them as xcode.yml does
-# with the examples. It downloads their sources and runs their scripts, so it has no secret, and it
-# runs only by hand and when a pull request changes the list.
+# Builds apps of others on Macs of GitHub. `start` takes all of real-apps/expected.tsv every Sunday: it
+# builds each one with Paron, and opens it in the simulator. `compare` builds a few with Xcode too, and
+# compares them as xcode.yml does with the examples. This downloads their sources and runs their scripts,
+# so it has no secret. The apps and the SDK stay on the machine.
+#
+#   gh workflow run real-apps.yml -f apps='Bark Tinode'
 on:
+  schedule:
+    - cron: '17 2 * * 0'
   workflow_dispatch:
+    inputs:
+      apps:
+        description: The names of the apps to build and open, or nothing for all
   pull_request:
-    paths: [real-apps/**, .github/workflows/real-apps.yml]
+    paths: [real-apps/**, 'scripts/*real-app*', scripts/open-app.sh, .github/workflows/real-apps.yml]
 
 permissions:
   contents: read
@@ -22,7 +30,97 @@ env:
   LANG: en_US.UTF-8
 
 jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The commit before the merge of a pull request.
+          fetch-depth: 2
+      # For a pull request, the apps that it changes, or one to try the scripts.
+      - id: list
+        env:
+          APPS: ${{ inputs.apps }}
+        run: |
+          all=$(grep -v '^#' real-apps/expected.tsv | cut -f1)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only --diff-filter=d HEAD^1 -- 'real-apps/*.sh' | xargs -rn1 basename -s .sh | grep -vx steps || true)
+            APPS=${changed:-Bark}
+          fi
+          echo "apps=$(jq -nc '$ARGS.positional' --args ${APPS:-$all})" | tee -a "$GITHUB_OUTPUT"
+
+  start:
+    needs: list
+    strategy:
+      fail-fast: false
+      # GitHub gives five Macs at a time. Some stay free for pull requests.
+      max-parallel: 3
+      matrix:
+        app: ${{ fromJSON(needs.list.outputs.apps) }}
+    name: start ${{ matrix.app }}
+    runs-on: xcode-27
+    timeout-minutes: 150
+    env:
+      APP: ${{ matrix.app }}
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      # The project of Jitsi Meet names a folder in it.
+      - run: sudo ln -sfn Xcode_27.2.app /Applications/Xcode.app
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: target/lib/paron/swift-build
+          key: swift-build-macos-${{ hashFiles('docker/swift-build/**', 'scripts/build-swift-build.sh') }}
+          fail-on-cache-miss: true
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
+          # The scripts of the apps run before the end of the job, and can change what it would save.
+          save: false
+      - run: cargo build --release -p paron -p inventory
+      # As in real-apps/Dockerfile.
+      - run: npm install -g --force corepack && corepack enable
+      - name: Build the app with Paron and open it
+        run: scripts/try-real-app.sh "$APP" "$RUNNER_TEMP/result"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/result/app.tar" && df -h /System/Volumes/Data
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.app }}
+          path: ${{ runner.temp }}/result
+          retention-days: 14
+
+  report:
+    needs: start
+    if: ${{ !cancelled() && needs.start.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: app-*
+          path: apps
+      - run: |
+          for folder in apps/app-*; do mv "$folder" "apps/${folder#apps/app-}"; done
+          scripts/report-real-apps.sh apps >>"$GITHUB_STEP_SUMMARY"
+      # Without an archive, a browser opens it without a download.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: apps/real-apps.html
+          archive: false
+
   compare:
+    if: inputs.apps == ''
     strategy:
       fail-fast: false
       matrix:

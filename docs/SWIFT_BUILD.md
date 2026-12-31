@@ -538,7 +538,8 @@ scripts/build-real-apps.sh target/real-apps          # all of the list, for many
 scripts/build-real-apps.sh target/real-apps Bark     # only one
 ```
 
-[`SDK.md`](SDK.md) says how to make the archive with the SDK. At the end, `colima delete -p paron-apps
+[`SDK.md`](SDK.md) says how to make the archive with the SDK. The SDK must not go to a server
+([why](APPLE.md)), so GitHub's Linux machines cannot do this. At the end, `colima delete -p paron-apps
 --data` removes the virtual machine with all that is in it.
 
 ## What it costs
@@ -716,3 +717,18 @@ Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-app
 sources are and what to do before a build. The first two have a fixed commit. The new app is made each
 time, so its libraries can change. This runs the scripts of these projects, so the script does it only
 on the Macs of GitHub, which are thrown away afterwards.
+
+### All apps on the Macs of GitHub
+
+Every Sunday, the same workflow builds each app of `expected.tsv` with `paron` on a Mac of its own, and
+opens it in the simulator of iOS 27. It is an error when an app gives another result than the list
+says, stops after its start, or shows nothing. The page of the run has a table and the first screens. An
+app that stops only on Linux has `stops on Linux` in the list.
+
+`paron` builds there with its own engine, as in the comparison, and the job stops when Apple's linker
+made the app. iOS 27 stops an app without scenes that is built with its SDK, also one from Xcode. Such an
+app has `scenes=no` in its file, and is opened as one that is built for iOS 26.
+
+```sh
+gh workflow run real-apps.yml -f apps='Bark Tinode'   # some apps, at any time
+```

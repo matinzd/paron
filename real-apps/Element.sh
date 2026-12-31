@@ -4,6 +4,8 @@ repository=https://github.com/element-hq/element-ios
 commit=ca8d257de5446e1c05f177d5af8bac6551dd10ec
 prepare() {
     generator=$PWD/../XcodeGen
+    # For a script that checks the translations.
+    is_linux || brew install -q mint || return
     git submodule update --init --depth 1 &&
         git init -q "$generator" &&
         (cd "$generator" && git fetch -q --depth 1 https://github.com/yonaskolb/XcodeGen \
@@ -21,3 +23,4 @@ prepare() {
 }
 arguments="-workspace Riot.xcworkspace -scheme Riot"
 configuration=Release
+scenes=no

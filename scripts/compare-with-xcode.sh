@@ -57,29 +57,14 @@ trap 'exit 1' INT TERM
 # It starts while the apps are built.
 xcrun simctl boot "$device"
 
+# shellcheck source=scripts/open-app.sh
+. scripts/open-app.sh
 show() { # <xcode or paron> <name of the app>
-    app=$out/$2/$1/$2.app
-    bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
-    xcrun simctl install "$device" "$app"
-    pid=$(xcrun simctl launch "$device" "$bundle" | sed 's/.*: //')
-    # Until nothing moves any more. On a busy Mac, an app shows nothing at first.
-    picture=$out/$2/$1.png
-    rm -f "$picture"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-        sleep 1
-        xcrun simctl io "$device" screenshot "$picture.new" >/dev/null 2>&1
-        if cmp -s "$picture" "$picture.new" && target/release/inventory shows "$picture"; then
-            break
-        fi
-        mv "$picture.new" "$picture"
-    done
-    rm -f "$picture.new"
-    if ! kill -0 "$pid"; then
+    open_app "$device" "$out/$2/$1/$2.app" "$out/$2/$1.png" 0 || {
         echo "error: $2, built with $1, stopped" >&2
+        cat "$out/$2/$1.png.txt" >&2
         return 1
-    fi
-    # The other version has the same identifier. An app that replaces another one can fail to start.
-    xcrun simctl uninstall "$device" "$bundle"
+    }
 }
 
 # One build seldom keeps all cores busy. Three at a time were the fastest on the Macs of GitHub, which

@@ -353,31 +353,85 @@ fn each_real_app_has_an_expected_result() {
     for line in lines {
         match line.split('\t').collect::<Vec<_>>()[..] {
             [name, "builds"] => expected.push(name.to_string()),
-            [name, "stops", why, error] if !why.is_empty() && !error.is_empty() => {
+            [name, "stops" | "stops on Linux", why, error]
+                if !why.is_empty() && !error.is_empty() =>
+            {
                 expected.push(name.to_string());
             }
-            _ => panic!("not `builds`, or `stops`, why, and a part of the error: {line}"),
+            _ => panic!(
+                "not `builds`, or `stops` or `stops on Linux`, why, and a part of the error: {line}"
+            ),
         }
     }
     expected.sort();
     assert_eq!(names, expected);
 }
 
-/// The scripts of others must not run on the Mac of a person. There is no such app, so that this test
-/// starts nothing when the script does not refuse it.
+/// A run of the real apps is good only when each result is the one of the list.
 #[test]
-fn an_app_of_others_is_not_built_here() {
+fn a_real_app_with_another_result_is_an_error() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let results = std::env::temp_dir().join(format!("paron-results-{}", std::process::id()));
+    let check = |system: &str, line: &str| {
+        std::fs::write(&results, line).unwrap();
+        let run = std::process::Command::new("scripts/check-real-apps.sh")
+            .args([system.as_ref(), results.as_os_str()])
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+        let text = String::from_utf8(run.stdout).unwrap();
+        (run.status.success(), text)
+    };
+    let macros = "IceCubes\tstops\t9\terror: external macro implementation type 'A.B'\n";
+    for (system, line) in [
+        ("Mac", "Bark\tbuilds\t9\t\n"),
+        ("Linux", "Bark\tbuilds\t9\t\n"),
+        ("Linux", macros),
+        ("Mac", "IceCubes\tbuilds\t9\t\n"),
+    ] {
+        let (is_good, text) = check(system, line);
+        assert!(is_good, "{system}: {line}{text}");
+    }
+    for (system, line, error) in [
+        ("Mac", "Bark\tstops\t9\tno\n", "says that it builds"),
+        ("Linux", "IceCubes\tbuilds\t9\t\n", "says that it stops"),
+        ("Linux", "IceCubes\tstops\t9\tno\n", "with another error"),
+        ("Mac", macros, "says that it builds"),
+        ("Mac", "NoSuchApp\tbuilds\t9\t\n", "does not have it"),
+    ] {
+        let (is_good, text) = check(system, line);
+        assert!(!is_good && text.contains(error), "{system}: {line}{text}");
+    }
+    std::fs::remove_file(results).unwrap();
+}
+
+/// The scripts of others must not run on the Mac of a person, and their apps must not open there. There
+/// is no such app, so that this test starts nothing when a script does not refuse it.
+#[test]
+fn an_app_of_others_is_not_built_or_opened_here() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let out = std::env::temp_dir().join(format!("paron-of-others-{}", std::process::id()));
-    let run = std::process::Command::new("scripts/build-to-compare.sh")
-        .arg(&out)
-        .arg("real-apps/NoSuchApp")
-        .env_remove("RUNNER_ENVIRONMENT")
-        .current_dir(folder)
-        .output()
-        .unwrap();
-    assert!(!run.status.success());
-    let error = String::from_utf8_lossy(&run.stderr);
-    assert!(error.contains("only on the Macs of GitHub"), "{error}");
+    std::fs::create_dir_all(&out).unwrap();
+    for (script, first, second) in [
+        (
+            "build-to-compare.sh",
+            out.as_path(),
+            Path::new("real-apps/NoSuchApp"),
+        ),
+        ("open-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
+    ] {
+        let run = std::process::Command::new(Path::new("scripts").join(script))
+            .args([first, second])
+            .env_remove("RUNNER_ENVIRONMENT")
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+        assert!(!run.status.success());
+        let error = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            error.contains("only on the Macs of GitHub"),
+            "{script}: {error}"
+        );
+    }
     std::fs::remove_dir_all(out).unwrap();
 }

@@ -18,8 +18,7 @@ RUN cd /tmp && file=node-v$NODE-linux-arm64.tar.xz \
     && curl -fsSL "https://nodejs.org/dist/v$NODE/SHASUMS256.txt" | grep " $file\$" | sha256sum -c - \
     && tar -xJf "$file" -C /usr/local --strip-components=1 && rm "$file" \
     && npm install -g corepack && corepack enable && gem install --no-document cocoapods -v 1.17.0
-ENV CI=1 COCOAPODS_ALLOW_ROOT=1 COCOAPODS_DISABLE_STATS=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 EXPO_NO_TELEMETRY=1 \
-    LANG=C.UTF-8 LC_ALL=C.UTF-8 SENTRY_DISABLE_AUTO_UPLOAD=true
+ENV COCOAPODS_ALLOW_ROOT=1 LANG=C.UTF-8 LC_ALL=C.UTF-8
 ARG SWIFT_BUILD
 RUN mkdir -p /usr/local/lib/paron && curl -fsSL \
     "https://github.com/matinzd/paron/releases/download/swift-build-$SWIFT_BUILD/swift-build-$SWIFT_BUILD-linux-aarch64.tar.xz" \

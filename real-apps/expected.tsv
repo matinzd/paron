@@ -1,4 +1,5 @@
-# The apps of scripts/build-real-apps.sh: the name, whether it builds, why it stops, and a part of the error.
+# The apps of scripts/build-real-apps.sh and scripts/try-real-app.sh: the name, `builds`, `stops` or
+# `stops on Linux`, and for the last two why, and a part of the error.
 ActualBudget	builds
 Audiobookshelf	builds
 Bark	builds
@@ -11,11 +12,11 @@ Delta	builds
 Element	builds
 Fresh	builds
 FreshExpo	builds
-IceCubes	stops	It needs macros of Apple that are only for a Mac	external macro implementation type
+IceCubes	stops on Linux	It needs macros of Apple that are only for a Mac	external macro implementation type
 iNaturalist	builds
 JitsiMeet	builds
 Joplin	builds
-KeePassium	stops	CoreNFC in an app extension	CoreNFC
+KeePassium	stops on Linux	CoreNFC in an app extension	CoreNFC
 Mastodon	builds
 Mattermost	builds
 Neocom	builds
@@ -26,7 +27,7 @@ Notesnook	builds
 OpenEdX	stops	SwiftGen is a program for a Mac, and Xcode 27.2 refuses its code too	swiftgen: cannot execute binary file
 Phonetic	builds
 Pixy	builds
-PocketCasts	stops	Its generate_code needs the shell of a Mac and SwiftGen, a program for a Mac	generate_code] Error
+PocketCasts	stops on Linux	Its generate_code needs the shell of a Mac and SwiftGen, a program for a Mac	generate_code] Error
 RocketChat	builds
 Seafile	builds
 Sill	builds

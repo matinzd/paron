@@ -264,6 +264,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 * **A Core Data model with a condition or an expression** stops the build, which names the part:
   a fetch request template, a fetched property, a derived attribute, the condition of an index, and
   the text that Spotlight shows. A composite attribute does too.
+* **A Core Data model in the binary format of old Xcode versions**, a `.xcdatamodel` with a file
+  `elements` in place of `contents`. The build stops, but the error only says that a file is missing.
 * **A mapping model of Core Data with some expressions** stops the build, which names the part. The
   expression for the new value of a property can have constants, paths, variables and functions, but
   no conditions (`TERNARY`, `SUBQUERY`), lists or positions (`[FIRST]`). The path to the old objects of
