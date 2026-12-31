@@ -885,7 +885,8 @@ try "let made = \"nail\"".write(toFile: CommandLine.arguments[1], atomically: tr
 "#;
     std::fs::write(tools.join("Sources/Maker/main.swift"), maker).unwrap();
 
-    for configuration in ["Debug", "Release"] {
+    // `Release` first, so that there is no program in the folder for `Debug`.
+    for configuration in ["Release", "Debug"] {
         let mut build = build_command(&project, "Packages", &out);
         let output = build.args(["-configuration", configuration]).output();
         let output = output.unwrap();

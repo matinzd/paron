@@ -439,8 +439,11 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 
 * **Plug-ins and traits of Swift packages.** A plug-in that a target of the project uses does not
   run, with a warning. One that a package uses for itself runs. Its program can be one of the package,
-  in a binary target, or on the computer, and must be for the computer that builds. A project that
-  names the traits of a package stops with an error.
+  in a binary target, or on the computer, and must be for the computer that builds. On Linux, such a
+  program has no modules of a Mac. For `import SQLite3`, install `libsqlite3-dev` and write
+  `/usr/include/SQLite3/module.modulemap` with
+  `module SQLite3 [system] { header "/usr/include/sqlite3.h" link "sqlite3" export * }`.
+  A project that names the traits of a package stops with an error.
 * **A part of the App Intents**, with a warning ([more](#app-intents)).
 * **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
   itself, and leaves out most defaults of Xcode.
