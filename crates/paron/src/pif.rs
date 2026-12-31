@@ -26,6 +26,8 @@ use crate::xcproj;
 
 mod packages;
 
+pub(crate) use packages::uses_packages;
+
 use packages::Packages;
 
 /// A project of the workspace.

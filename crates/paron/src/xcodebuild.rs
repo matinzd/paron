@@ -609,14 +609,12 @@ fn configuration_warnings(project: &PbxProject, invocation: &Invocation) -> Vec<
             "the project {name} has no configuration '{given}', so this takes its default, '{used}'"
         ));
     }
-    let has_packages = project
-        .project()
-        .is_some_and(|it| !it.ids("packageReferences").is_empty());
-    let of_packages = "Release";
-    if has_packages && used != of_packages && named_configuration(project, invocation).is_none() {
+    // Packages take the name of the build, and are built as `Release` when it has none.
+    let of_packages = named_configuration(project, invocation).unwrap_or("Release".into());
+    if of_packages != used && crate::pif::uses_packages(project) {
         warnings.push(format!(
-            "with -target, this builds the packages of {name} as '{of_packages}' and its targets as \
-             '{used}', so a target may not find a package; '-configuration {used}' is for both"
+            "this builds the packages of {name} as '{of_packages}' and its targets as '{used}', so a \
+             target may not find a package; '-configuration {used}' is for both"
         ));
     }
     warnings
@@ -1777,22 +1775,25 @@ mod tests {
     /// Measured with builds of Xcode 27.2, by the folders and settings of a library and of packages.
     #[test]
     fn a_target_passes_no_unknown_configuration_to_the_other_projects() {
-        let project = PbxProject::parse(
-            br#"{ objects = {
-                P = { isa = PBXProject; buildConfigurationList = L; packageReferences = (K); };
-                K = { isa = XCLocalSwiftPackageReference; relativePath = Kit; };
-                L = { isa = XCConfigurationList; buildConfigurations = (A, B); };
-                A = { isa = XCBuildConfiguration; name = DebugProd; };
-                B = { isa = XCBuildConfiguration; name = ReleaseProd; };
-            }; rootObject = P; }"#,
-        )
-        .unwrap();
+        let project = |default: &str, product: &str| {
+            let text = format!(
+                "{{ objects = {{
+                    P = {{ isa = PBXProject; buildConfigurationList = L; }};
+                    K = {{ isa = XCSwiftPackageProductDependency; productName = {product}; }};
+                    L = {{ isa = XCConfigurationList; buildConfigurations = (A, B); }};
+                    A = {{ isa = XCBuildConfiguration; name = DebugProd; }};
+                    B = {{ isa = XCBuildConfiguration; name = {default}; }};
+                }}; rootObject = P; }}"
+            );
+            PbxProject::parse(text.as_bytes()).unwrap()
+        };
         let invocation = |how: &str, name: Option<&str>| {
             let mut list = vec!["-project", "/nonexistent/App.xcodeproj", how, "App"];
             list.extend(name.iter().flat_map(|name| ["-configuration", name]));
             parse(&args(&list)).unwrap()
         };
-        let named = |how, name| named_configuration(&project, &invocation(how, name));
+        let app = project("ReleaseProd", "Kit");
+        let named = |how, name| named_configuration(&app, &invocation(how, name));
         let known = Some("ReleaseProd");
         assert_eq!(named("-target", known).as_deref(), known);
         assert_eq!(named("-scheme", known).as_deref(), known);
@@ -1800,12 +1801,20 @@ mod tests {
         assert_eq!(named("-scheme", Some("Debug")).as_deref(), Some("Debug"));
         assert_eq!(named("-target", None), None);
 
-        let warnings = |how, name| configuration_warnings(&project, &invocation(how, name)).len();
-        assert_eq!(warnings("-target", known), 0);
-        assert_eq!(warnings("-target", None), 1);
-        assert_eq!(warnings("-target", Some("Debug")), 2);
-        assert_eq!(warnings("-scheme", None), 0);
-        assert_eq!(warnings("-scheme", Some("Debug")), 1);
+        let warnings = |project: &PbxProject, how, name| {
+            configuration_warnings(project, &invocation(how, name)).len()
+        };
+        assert_eq!(warnings(&app, "-target", known), 0);
+        assert_eq!(warnings(&app, "-target", None), 1);
+        assert_eq!(warnings(&app, "-target", Some("Debug")), 2);
+        assert_eq!(warnings(&app, "-scheme", None), 0);
+        assert_eq!(warnings(&app, "-scheme", Some("Debug")), 2);
+        let with_plug_in = project("ReleaseProd", r#""plugin:Lint""#);
+        assert_eq!(warnings(&with_plug_in, "-target", None), 0);
+        let usual = project("Release", "Kit");
+        assert_eq!(warnings(&usual, "-target", None), 0);
+        assert_eq!(warnings(&usual, "-target", Some("Nope")), 1);
+        assert_eq!(warnings(&usual, "-scheme", Some("Nope")), 2);
     }
 
     #[test]
