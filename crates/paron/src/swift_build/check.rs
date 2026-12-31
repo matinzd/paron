@@ -81,7 +81,7 @@ fn look(request: &Request, report: &mut Report) -> Result<(), String> {
     report.warnings.extend(description.warnings);
     let objects = &description.objects;
     let guids = super::guids(objects, request)?;
-    let mut targets = super::settings_of_targets(objects, request.configuration, &scope);
+    let mut targets = super::settings_of_targets(objects, request.named_configuration, &scope);
     let settings = super::not_possible(&targets).into_iter();
     let settings = settings.map(|(name, reason)| super::left_out_setting(name, reason));
     report.warnings.extend(settings);

@@ -559,9 +559,7 @@ fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<Strin
 /// the default of the project. Xcode also takes the default for a name that the project does not have.
 fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
     if let Some(name) = &invocation.configuration {
-        let known = project.configuration_names().contains(name);
-        let default = project.default_configuration().filter(|_| !known);
-        return default.unwrap_or_else(|| name.clone());
+        return project.configuration_for(name);
     }
     let archive = invocation.action == Action::Archive;
     let scheme = invocation.scheme.as_deref();
@@ -578,6 +576,18 @@ fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
         .filter(|name| project.configuration_names().contains(name))
         .or_else(|| project.default_configuration())
         .unwrap_or_else(|| "Debug".to_string())
+}
+
+/// What to say when the project does not have the configuration of the command line.
+fn configuration_warning(project: &PbxProject, invocation: &Invocation) -> Option<String> {
+    let name = invocation.configuration.as_ref()?;
+    let used = configuration_of(project, invocation);
+    (used != *name).then(|| {
+        let project = &project.name;
+        format!(
+            "the project {project} has no configuration '{name}', so this takes its default, '{used}'"
+        )
+    })
 }
 
 /// Read the project of the invocation. Returns its file too.
@@ -677,14 +687,8 @@ pub fn run(args: &[String]) -> i32 {
         println!();
     }
 
-    if let Some(name) = invocation.configuration.as_ref().filter(|_| is_of_build) {
-        let used = configuration_of(&project, &invocation);
-        if used != *name {
-            eprintln!(
-                "paron: warning: the project has no configuration '{name}', so this takes its \
-                 default, '{used}'"
-            );
-        }
+    if let Some(warning) = configuration_warning(&project, &invocation).filter(|_| is_of_build) {
+        eprintln!("paron: warning: {warning}");
     }
 
     match invocation.action {
@@ -1192,6 +1196,7 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
     invocation.open_container()?;
     let (_, project) = open_project(&invocation)?;
     let mut warnings = scheme_warnings(&invocation);
+    warnings.extend(configuration_warning(&project, &invocation));
     let scripts = [
         scripts::of_build(&project, &invocation)?,
         scripts::of_archive(&project, &invocation)?,
@@ -1291,6 +1296,7 @@ fn with_request<T>(
         },
         targets: &targets,
         configuration,
+        named_configuration: invocation.configuration.as_ref().unwrap_or(configuration),
         simulator,
         sdk_root: invocation.sdk_root.as_deref(),
         deployment_target: setting("IPHONEOS_DEPLOYMENT_TARGET"),
@@ -1724,8 +1730,11 @@ mod tests {
             for how in ["-target", "-scheme"] {
                 let own = [how, "App", "-configuration", names[1]];
                 assert_eq!(chosen(&own), names[1]);
-                let unknown = [how, "App", "-configuration", "Own"];
-                assert_eq!(chosen(&unknown), target, "{names:?} {default}");
+                // Another case of the letters is another name.
+                for unknown in ["Own", &names[1].to_lowercase()] {
+                    let unknown = [how, "App", "-configuration", unknown];
+                    assert_eq!(chosen(&unknown), target, "{names:?} {default}");
+                }
             }
         }
     }

@@ -92,7 +92,10 @@ pub struct Request<'a> {
     pub project: &'a Path,
     /// The targets, each with its project.
     pub targets: &'a [(PathBuf, String)],
+    /// The configuration of the first project.
     pub configuration: &'a str,
+    /// The name that the build was given. Each project without it takes its own default.
+    pub named_configuration: &'a str,
     pub simulator: bool,
     /// The SDK that `--sdk-root` names.
     pub sdk_root: Option<&'a Path>,
@@ -194,7 +197,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         products_dir: Some(folders.products_of(request)),
         ..scope
     };
-    let mut targets = settings_of_targets(&description.objects, request.configuration, &scope);
+    let mut targets =
+        settings_of_targets(&description.objects, request.named_configuration, &scope);
     for (name, reason) in not_possible(&targets) {
         eprintln!("paron: warning: {}", left_out_setting(name, reason));
         if name == LTO {
@@ -739,7 +743,8 @@ fn settings_of_targets<'a>(
         };
         let own = project["targets"].as_array().map_or(&[][..], Vec::as_slice);
         let targets = contents(objects, "target").filter(|it| own.contains(&it["signature"]));
-        // Another project can have other configurations. Swift Build reports what it cannot read.
+        let configuration = &file.configuration_for(configuration);
+        // Swift Build reports what it cannot read.
         all.extend(targets.filter_map(|target| {
             let target = &target["contents"];
             let name = target["name"].as_str()?;
@@ -1235,7 +1240,7 @@ fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Setti
     let headers = folders.intermediates.join("PrecompiledHeaders");
     let parameters = json!({
         "action": if request.archive.is_some() { "install" } else { "build" },
-        "configurationName": request.configuration,
+        "configurationName": request.named_configuration,
         "activeArchitecture": "arm64",
         "activeRunDestination": {
             "platform": sdk,
@@ -1466,6 +1471,7 @@ mod tests {
                 project: Path::new("/a/App.xcodeproj"),
                 targets: &[("/a/App.xcodeproj".into(), name.to_string())],
                 configuration: "Debug",
+                named_configuration: "Debug",
                 simulator: true,
                 sdk_root: None,
                 deployment_target: None,

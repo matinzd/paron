@@ -271,6 +271,54 @@ fn a_workspace_builds_the_projects_of_its_scheme() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Measured with Xcode 27.2. One folder for all products lets the app find its library.
+#[test]
+fn each_project_without_the_configuration_takes_its_own_default() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("configurations");
+    copy_example("SwiftBuild/TwoProjects", &folder);
+    for (project, name) in [("TwoProjects", "Other"), ("Lib/Lib", "Debug")] {
+        let path = folder.join(format!("{project}.xcodeproj/project.pbxproj"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let says = r#"INFOPLIST_KEY_NSHumanReadableCopyright = "$(CONFIGURATION)";"#;
+        let changed = text
+            .replace("name = Debug;", &format!("name = {name};"))
+            .replace("MARKETING_VERSION = 1.0;", says);
+        assert_ne!(text, changed);
+        std::fs::write(path, changed).unwrap();
+    }
+    let products = folder.join("products");
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "-sdk", "iphonesimulator", "-quiet"])
+        .args(["-configuration", "Debug", "-scheme", "TwoProjects"])
+        .arg("-workspace")
+        .arg(folder.join("TwoProjects.xcworkspace"))
+        .arg(format!("CONFIGURATION_BUILD_DIR={}", products.display()))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let warning = "the project TwoProjects has no configuration 'Debug'";
+    assert!(String::from_utf8_lossy(&output.stderr).contains(warning));
+    let configuration = |product: &str| {
+        let info = std::fs::read(products.join(product).join("Info.plist")).unwrap();
+        let Plist::Dict(info) = parse_any(&info).unwrap() else {
+            panic!("{product} has no dictionary");
+        };
+        info["NSHumanReadableCopyright"].clone()
+    };
+    assert_eq!(
+        configuration("TwoProjects.app"),
+        Plist::String("Release".into())
+    );
+    assert_eq!(
+        configuration("Words.framework"),
+        Plist::String("Debug".into())
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The message is the one of Xcode.
 #[test]
 fn a_lost_target_of_another_project_stops_only_the_target_that_needs_it() {
