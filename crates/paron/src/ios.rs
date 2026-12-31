@@ -486,6 +486,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn preparing_stops_at_a_link_that_it_cannot_make() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = temp_dir("links");
         let root = fake_sdk(&dir);
         let out = dir.join("prepared");
@@ -500,6 +501,22 @@ mod tests {
         fs::remove_file(link(&out)).unwrap();
         fs::create_dir(link(&out)).unwrap();
         let error = prepare_stubs(&root, &out).unwrap_err().to_string();
+        assert!(error.contains(link(&out).to_str().unwrap()), "{error}");
+
+        // Nothing is in the way, and the link itself cannot be made.
+        fs::remove_dir(link(&out)).unwrap();
+        let folder = out.join("usr/lib");
+        let set_mode = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode));
+        set_mode(0o555).unwrap();
+        let is_root = fs::write(folder.join("file"), "").is_ok();
+        let result = prepare_stubs(&root, &out);
+        set_mode(0o755).unwrap();
+        if is_root {
+            eprintln!("skipping: root can write into each folder");
+            return;
+        }
+        let error = result.unwrap_err().to_string();
+        assert!(error.starts_with("cannot copy "), "{error}");
         assert!(error.contains(link(&out).to_str().unwrap()), "{error}");
     }
 
