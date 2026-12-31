@@ -306,7 +306,7 @@ fn each_project_without_the_configuration_takes_its_own_default() {
         let Plist::Dict(info) = parse_any(&info).unwrap() else {
             panic!("{product} has no dictionary");
         };
-        info["NSHumanReadableCopyright"].clone()
+        info.get("NSHumanReadableCopyright").cloned().unwrap()
     };
     assert_eq!(
         configuration("TwoProjects.app"),
