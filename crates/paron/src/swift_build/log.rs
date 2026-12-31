@@ -117,6 +117,12 @@ impl Log {
         Ok(())
     }
 
+    /// Whether the system did not start a script because its file was still open for writing.
+    pub fn has_busy_script(&self) -> bool {
+        let mut outputs = self.failed_scripts.iter().map(|it| &it.1);
+        outputs.any(|it| it.trim_end().ends_with(": Text file busy"))
+    }
+
     /// Print the warnings and errors that were not in any output.
     pub fn finish(&mut self, out: &mut impl Write) -> io::Result<()> {
         let before = self.before.take().unwrap_or_default();
@@ -342,6 +348,28 @@ SwiftCompile Compiling (in target 'App' from project 'Hello')
         let output = format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{message}"}}"#);
         assert!(!crashed(&output));
         assert!(crashed(&format!("error: failed: {message} Build again.")));
+    }
+
+    #[test]
+    fn only_the_end_of_a_script_says_that_it_was_busy() {
+        let is_busy = |rule: &str, output: &str| {
+            let mut log = Log::new(true);
+            for line in [
+                format!(r#"{{"kind":"taskStarted","id":7,"ruleInfo":"{rule}"}}"#),
+                format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{output}"}}"#),
+                r#"{"kind":"taskComplete","id":7,"result":"failed"}"#.to_string(),
+            ] {
+                log.line(&line, &mut Vec::new()).unwrap();
+            }
+            log.has_busy_script()
+        };
+        let (script, busy) = (
+            "PhaseScriptExecution Lint",
+            "/bin/sh: 1: a.sh: Text file busy",
+        );
+        assert!(is_busy(script, &format!("{busy}\\n")));
+        assert!(!is_busy(script, &format!("{busy}\\nerror: no lint\\n")));
+        assert!(!is_busy("CompileC a.o", &format!("{busy}\\n")));
     }
 
     #[test]

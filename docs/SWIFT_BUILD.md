@@ -509,7 +509,9 @@ On 2026-12-25, Swift Build built 52 of the 74, and the engine that `paron` had b
 then, 20 more build with new parts of `paron`, such as storyboards.
 
 Swift Build itself sometimes crashes, in the Swift library that waits for the output of other programs.
-The next build goes on where that one stopped, so `paron` starts it once more, with a warning.
+Sometimes a script does not start (`Text file busy`), because its file is still open for writing in
+another program that Swift Build starts at the same moment. The next build goes on where that one
+stopped, so `paron` starts Swift Build once more, with a warning.
 
 ## What it costs
 
