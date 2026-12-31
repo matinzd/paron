@@ -8,6 +8,7 @@ mod duplicates;
 mod extensions;
 mod genstrings;
 mod intents;
+mod loading;
 mod plist_buddy;
 pub mod signing;
 
