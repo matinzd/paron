@@ -14,9 +14,15 @@
 //!   spellings in a copy of the SDK; the symbols themselves are untouched, so
 //!   nothing about what the app can call changes.
 
+use std::fmt::Display;
 use std::fs;
-use std::io;
+use std::io::{
+    self,
+    ErrorKind::{NotADirectory, NotFound},
+};
 use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
 
 use crate::package::copy_tree_with;
 
@@ -78,56 +84,81 @@ fn xcode_version_file(root: &Path) -> Option<PathBuf> {
     file.is_file().then_some(file)
 }
 
+/// The file that makes a folder an SDK.
+const SETTINGS: &str = "SDKSettings.json";
+
+/// What `paron` reads of that file.
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct SdkSettings {
+    display_name: String,
+    version: String,
+}
+
 impl IosSdk {
-    /// Load an SDK from `root`, and fail when the directory is not one.
-    pub fn open(root: &Path) -> Option<IosSdk> {
-        let settings = root.join("SDKSettings.json");
-        let text = fs::read_to_string(&settings).ok()?;
-        let name = json_string(&text, "DisplayName").unwrap_or_else(|| "iOS".to_string());
-        let version = name
-            .split_whitespace()
-            .last()
-            .unwrap_or("0.0")
-            .trim_start_matches("iOS")
-            .to_string();
-        if name.is_empty() {
-            return None;
-        }
+    /// Read the SDK at `root`. The error names the path and says what is wrong with it.
+    pub fn open(root: &Path) -> Result<IosSdk, String> {
+        Self::open_if_there(root)?
+            .ok_or_else(|| format!("{} is not an SDK: it has no {SETTINGS}", root.display()))
+    }
+
+    /// The same, with `None` when there is no SDK at `root`. One that cannot be read is an error.
+    pub fn open_if_there(root: &Path) -> Result<Option<IosSdk>, String> {
+        let file = root.join(SETTINGS);
+        let failed = |error: &dyn Display| format!("{}: {error}", file.display());
+        let text = match fs::read(&file) {
+            Err(error) if matches!(error.kind(), NotFound | NotADirectory) => return Ok(None),
+            read => read.map_err(|error| failed(&error))?,
+        };
+        let settings: SdkSettings =
+            serde_json::from_slice(&text).map_err(|error| failed(&error))?;
+        let name = settings.display_name;
         let simulator = root.to_string_lossy().contains("iPhoneSimulator")
             || name.to_ascii_lowercase().contains("simulator");
-        Some(IosSdk {
+        Ok(Some(IosSdk {
             root: root.to_path_buf(),
             name,
-            version,
+            version: settings.version,
             simulator,
             xcode: xcode_version_file(root).and_then(|file| XcodeVersion::read(&file)),
-        })
+        }))
     }
 
     /// Find the SDK for devices: the explicit path, then `$IPHONEOS_SDK`, then the one of Xcode, then
     /// the one that `paron sdk install` put in place.
-    pub fn discover(explicit: Option<&Path>) -> Option<IosSdk> {
+    ///
+    /// A path that the user names has to be an SDK: another one does not take its place.
+    pub fn discover(explicit: Option<&Path>) -> Result<Option<IosSdk>, String> {
         Self::find(explicit, "IPHONEOS_SDK", "iPhoneOS")
     }
 
     /// Find the SDK for the simulator in the same way, with `$IPHONESIMULATOR_SDK`.
-    pub fn discover_simulator(explicit: Option<&Path>) -> Option<IosSdk> {
+    pub fn discover_simulator(explicit: Option<&Path>) -> Result<Option<IosSdk>, String> {
         Self::find(explicit, "IPHONESIMULATOR_SDK", "iPhoneSimulator")
     }
 
-    fn find(explicit: Option<&Path>, variable: &str, platform: &str) -> Option<IosSdk> {
+    fn find(
+        explicit: Option<&Path>,
+        variable: &str,
+        platform: &str,
+    ) -> Result<Option<IosSdk>, String> {
+        if let Some(root) = explicit {
+            return Self::open(root).map(Some);
+        }
+        if let Some(root) = std::env::var_os(variable).filter(|it| !it.is_empty()) {
+            let sdk = Self::open(Path::new(&root)).map(Some);
+            return sdk.map_err(|error| format!("{variable}: {error}"));
+        }
         let of_xcode = ["Xcode", "Xcode-beta"].map(|app| {
             let developer = format!("/Applications/{app}.app/Contents/Developer");
             format!("{developer}/Platforms/{platform}.platform/Developer/SDKs/{platform}.sdk")
                 .into()
         });
-        explicit
-            .map(PathBuf::from)
+        of_xcode
             .into_iter()
-            .chain(std::env::var_os(variable).map(PathBuf::from))
-            .chain(of_xcode)
             .chain(installed_sdks().map(|folder| folder.join(format!("{platform}.sdk"))))
-            .find_map(|path| Self::open(&path))
+            .find_map(|path: PathBuf| Self::open_if_there(&path).transpose())
+            .transpose()
     }
 }
 
@@ -400,29 +431,6 @@ pub(crate) fn is_of_swift(dir: &Path) -> bool {
         .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).contains("swiftlang"))
 }
 
-/// The first `"key": "value"` string in a flat JSON object. `SDKSettings.json`
-/// is only ever read for its display name, so a full parser is not warranted.
-fn json_string(text: &str, key: &str) -> Option<String> {
-    let needle = format!("\"{key}\"");
-    let start = text.find(&needle)? + needle.len();
-    let rest = &text[start..];
-    let colon = rest.find(':')?;
-    let after = rest[colon + 1..].trim_start();
-    let mut chars = after.chars();
-    if chars.next() != Some('"') {
-        return None;
-    }
-    let mut value = String::new();
-    for ch in chars {
-        match ch {
-            '"' => return Some(value),
-            '\\' => {}
-            other => value.push(other),
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -433,7 +441,7 @@ mod tests {
         fs::create_dir_all(root.join("usr/lib")).unwrap();
         fs::write(
             root.join("SDKSettings.json"),
-            r#"{ "DisplayName" : "iOS 27.2", "CanonicalName" : "iphoneos27.2" }"#,
+            r#"{ "DisplayName" : "iOS 27.2", "Version" : "27.2" }"#,
         )
         .unwrap();
         fs::write(
@@ -462,9 +470,39 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_directory_that_is_not_an_sdk() {
+    fn a_folder_without_an_sdk_is_not_the_same_as_a_damaged_sdk() {
         let dir = temp_dir("reject");
-        assert!(IosSdk::open(&dir).is_none());
+        let file = dir.join(SETTINGS);
+        for root in [&dir, &dir.join("missing")] {
+            assert_eq!(IosSdk::open_if_there(root), Ok(None));
+            let error = IosSdk::open(root).unwrap_err();
+            assert!(error.starts_with(root.to_str().unwrap()), "{error}");
+            assert!(error.contains("is not an SDK"), "{error}");
+        }
+        for (text, reason) in [
+            ("", "EOF while parsing"),
+            (r#"{"DisplayName": "iOS 27.2", "Ver"#, "EOF while parsing"),
+            (r#"{"DisplayName": "iOS 27.2"}"#, "missing field `Version`"),
+            (r#"{"Version": "27.2"}"#, "missing field `DisplayName`"),
+        ] {
+            fs::write(&file, text).unwrap();
+            let error = IosSdk::open_if_there(&dir).unwrap_err();
+            assert!(error.starts_with(file.to_str().unwrap()), "{error}");
+            assert!(error.contains(reason), "{error}");
+        }
+    }
+
+    #[test]
+    fn only_the_settings_of_the_sdk_itself_count() {
+        let dir = temp_dir("nested");
+        let settings = r#"{"DefaultProperties": {"DisplayName": "other", "Version": "1"},
+                           "Version": "27.2", "DisplayName": "iOS \"27\" \u2013 beta"}"#;
+        fs::write(dir.join(SETTINGS), settings).unwrap();
+        let sdk = IosSdk::open(&dir).unwrap();
+        assert_eq!(
+            (&*sdk.name, &*sdk.version),
+            ("iOS \"27\" \u{2013} beta", "27.2")
+        );
     }
 
     #[test]
@@ -552,7 +590,7 @@ mod tests {
         fs::create_dir_all(root.join("System/Library/Frameworks")).unwrap();
         fs::write(
             root.join("SDKSettings.json"),
-            r#"{ "DisplayName" : "iOS 27.2 Simulator" }"#,
+            r#"{ "DisplayName" : "Simulator - iOS 27.2", "Version" : "27.2" }"#,
         )
         .unwrap();
         let sdk = IosSdk::open(&root).expect("opens");

@@ -279,15 +279,17 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
     };
     // Such a program is for the computer that builds.
     let is_for_the_computer = named == Some("macosx");
-    let sdk = named.and_then(|name| {
-        if is_for_the_computer {
-            return sdk_of_this_mac();
-        }
-        sdk_named(name, sdkroot, |is_simulator| match is_simulator {
-            true => IosSdk::discover_simulator(None),
-            false => IosSdk::discover(None),
-        })
-    });
+    let sdk = match named {
+        None => Ok(None),
+        Some(_) if is_for_the_computer => sdk_of_this_mac(),
+        Some(name) => sdk_named(name, sdkroot, |is_simulator| {
+            let found = match is_simulator {
+                true => IosSdk::discover_simulator(None),
+                false => IosSdk::discover(None),
+            };
+            found.map_err(Error::other)
+        }),
+    }?;
     if let (None, Some(name)) = (&sdk, named)
         && (!is_for_the_computer || lookup.shown.is_some())
     {
@@ -359,15 +361,19 @@ fn start(program: impl AsRef<OsStr>) -> Command {
     command
 }
 
+/// The SDK in a folder, or `None` when there is no SDK.
+fn sdk_in(folder: &str) -> Result<Option<IosSdk>> {
+    IosSdk::open_if_there(Path::new(folder)).map_err(Error::other)
+}
+
 /// The SDK of macOS, which only a Mac has and needs: the open compiler finds no headers without it.
-fn sdk_of_this_mac() -> Option<IosSdk> {
+fn sdk_of_this_mac() -> Result<Option<IosSdk>> {
     if !cfg!(target_os = "macos") {
-        return None;
+        return Ok(None);
     }
     let mut xcrun = start("/usr/bin/xcrun");
     let answer = xcrun.args(["--sdk", "macosx", "--show-sdk-path"]).output();
-    let path = String::from_utf8(answer.ok()?.stdout).ok()?;
-    IosSdk::open(Path::new(path.trim()))
+    sdk_in(String::from_utf8_lossy(&answer?.stdout).trim())
 }
 
 /// The SDK that `xcrun --sdk` names: `iphoneos`, `iphoneos27.2` or a path. In a build, `sdkroot` is
@@ -376,13 +382,13 @@ fn sdk_of_this_mac() -> Option<IosSdk> {
 fn sdk_named(
     name: &str,
     sdkroot: Option<&str>,
-    installed: impl Fn(bool) -> Option<IosSdk>,
-) -> Option<IosSdk> {
+    installed: impl Fn(bool) -> Result<Option<IosSdk>>,
+) -> Result<Option<IosSdk>> {
     let (is_simulator, version) = match name.strip_prefix("iphonesimulator") {
         Some(version) => (true, version),
         None => match name.strip_prefix("iphoneos") {
             Some(version) => (false, version),
-            None => return IosSdk::open(Path::new(name)),
+            None => return sdk_in(name),
         },
     };
     let fits = |sdk: &IosSdk| {
@@ -391,9 +397,12 @@ fn sdk_named(
             && sdk.simulator == is_simulator
             && (version.is_empty() || version == sdk.version)
     };
-    let of_build = sdkroot.map(Path::new).and_then(IosSdk::open);
-    let of_build = of_build.filter(fits);
-    of_build.or_else(|| installed(is_simulator).filter(fits))
+    if let Some(root) = sdkroot
+        && let Some(sdk) = sdk_in(root)?.filter(fits)
+    {
+        return Ok(Some(sdk));
+    }
+    Ok(installed(is_simulator)?.filter(fits))
 }
 
 /// `copypng <options> <picture> <copy>`. The options make the file smaller, and iOS also
@@ -833,7 +842,10 @@ fn link_options(args: &[String]) -> Result<Vec<String>> {
         }
     }
     if let Some((platform, version)) = minimum {
-        let sdk = sdk.and_then(|folder| ios::IosSdk::open(Path::new(folder)));
+        let sdk = match sdk {
+            Some(folder) => sdk_in(folder)?,
+            None => None,
+        };
         options.extend(["-platform_version", platform, version].map(str::to_string));
         options.push(sdk.map_or_else(|| version.clone(), |sdk| sdk.version));
     }
@@ -942,7 +954,7 @@ mod tests {
     #[test]
     fn the_older_options_for_the_version_become_the_new_one() {
         let sdk = folder("version");
-        let settings = r#"{"DisplayName": "Simulator - iOS 27.2"}"#;
+        let settings = r#"{"DisplayName": "Simulator - iOS 27.2", "Version": "27.2"}"#;
         fs::write(sdk.join("SDKSettings.json"), settings).unwrap();
         let sdk = sdk.to_str().unwrap();
         let args = ["-ios_simulator_version_min", "17.0", "-syslibroot", sdk];
@@ -1350,7 +1362,8 @@ mod tests {
         let sdk = |name: &str, shown: &str| {
             let root = out.join(format!("{name}.sdk"));
             fs::create_dir(&root).unwrap();
-            let settings = format!(r#"{{"DisplayName": "{shown}"}}"#);
+            let version = shown.rsplit(' ').next().unwrap();
+            let settings = format!(r#"{{"DisplayName": "{shown}", "Version": "{version}"}}"#);
             fs::write(root.join("SDKSettings.json"), settings).unwrap();
             fs::canonicalize(root).unwrap().display().to_string()
         };
@@ -1395,9 +1408,9 @@ mod tests {
         let found = |name: &str, sdkroot: &str| {
             let installed = |is_simulator| {
                 let root = if is_simulator { &simulator } else { &device };
-                IosSdk::open(Path::new(root))
+                sdk_in(root)
             };
-            let sdk = sdk_named(name, Some(sdkroot), installed);
+            let sdk = sdk_named(name, Some(sdkroot), installed).unwrap();
             sdk.map(|it| it.root.display().to_string())
         };
         for (name, sdkroot, expected) in [
@@ -1419,7 +1432,7 @@ mod tests {
         }
         // Without a name, it is that of macOS. A program is then for this computer, also where that
         // SDK is not there.
-        let is_there = sdk_of_this_mac().is_some();
+        let is_there = sdk_of_this_mac().unwrap().is_some();
         for name in ["macosx", ""] {
             let shown = run(&["--sdk", name, "--show-sdk-path"], &device).unwrap();
             assert_eq!(shown, i32::from(!is_there));

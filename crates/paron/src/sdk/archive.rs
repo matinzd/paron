@@ -29,7 +29,7 @@ pub(super) fn pack() -> Result<String, String> {
         ios::prepare_stubs(Path::new(source.trim()), &folder.0.join(name))
             .map_err(|error| format!("{}: {error}", source.trim()))?;
     }
-    let sdk = IosSdk::open(&folder.0.join(SDKS[0].0)).ok_or("the SDK of Xcode has no version")?;
+    let sdk = IosSdk::open(&folder.0.join(SDKS[0].0))?;
     let file = PathBuf::from(format!("ios-sdk-{}.tar.gz", sdk.version));
     write(&folder.0, &file)?;
     Ok(format!(
@@ -73,9 +73,15 @@ pub(super) fn install(file: &Path, sdks: &Path) -> Result<String, String> {
         .arg(file)
         .arg("-C")
         .arg(&folder.0))?;
-    let found = SDKS.map(|(name, _)| IosSdk::open(&folder.0.join(name)).map(|sdk| (name, sdk)));
+    // All of them, before the first one takes the place of an older one.
+    let mut found = Vec::new();
+    for (name, _) in SDKS {
+        let sdk = IosSdk::open_if_there(&folder.0.join(name))
+            .map_err(|error| format!("{} has a damaged SDK: {error}", file.display()))?;
+        found.extend(sdk.map(|sdk| (name, sdk)));
+    }
     let mut lines = Vec::new();
-    for (name, sdk) in found.into_iter().flatten() {
+    for (name, sdk) in found {
         let place = sdks.join(name);
         let failed = |error| format!("{}: {error}", place.display());
         if place.exists() {
@@ -129,7 +135,7 @@ mod tests {
 
     fn sdks(folder: &Path, version: &str) {
         for (name, _) in SDKS {
-            let settings = format!("{{\"DisplayName\": \"iOS {version}\"}}");
+            let settings = format!(r#"{{"DisplayName": "iOS {version}", "Version": "{version}"}}"#);
             fs::create_dir_all(folder.join(name)).unwrap();
             fs::write(folder.join(name).join("SDKSettings.json"), settings).unwrap();
         }
@@ -175,6 +181,27 @@ mod tests {
         let sdk = IosSdk::open(&installed.join("iPhoneOS.sdk")).unwrap();
         assert_eq!(sdk.version, "26.0");
         assert_eq!(fs::read_dir(&installed).unwrap().count(), SDKS.len());
+        fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
+    fn a_file_with_a_damaged_sdk_changes_nothing() {
+        let work = std::env::temp_dir().join(format!("paron_damaged_{}", std::process::id()));
+        let (source, installed) = (work.join("source"), work.join("sdks"));
+        sdks(&source, "27.2");
+        sdks(&installed, "26.0");
+        // The other one is good, and is not installed either.
+        fs::write(source.join(SDKS[1].0).join("SDKSettings.json"), "{").unwrap();
+        let file = work.join("sdk.tar.gz");
+        write(&source, &file).unwrap();
+
+        let error = install(&file, &installed).unwrap_err();
+        assert!(error.contains("has a damaged SDK"), "{error}");
+        assert!(error.contains(SDKS[1].0), "{error}");
+        for (name, _) in SDKS {
+            let sdk = IosSdk::open(&installed.join(name)).unwrap();
+            assert_eq!(sdk.version, "26.0");
+        }
         fs::remove_dir_all(&work).unwrap();
     }
 

@@ -36,7 +36,7 @@ It does not look at everything:
 - **The code is not compiled.** The compilers can still find errors, such as [a macro that is missing](SWIFT.md#the-macros).
 - **Swift packages are not downloaded.** The report says so when the project has some.
 - **A part of a storyboard that is not supported can hide another one** inside it. That one shows after the first is gone.
-- **The computer is not checked.** `paron doctor` does that.
+- **The computer is not checked.** `paron doctor` does that. Only an SDK that is damaged, or that is not where you say, is in the report.
 
 On a Mac, the report is about a build with Swift Build, as on Linux. Xcode has none of these limits.
 

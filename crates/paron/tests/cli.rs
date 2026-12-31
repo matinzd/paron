@@ -738,7 +738,7 @@ fn a_file_with_an_sdk_is_installed_for_the_user() {
     std::fs::create_dir_all(&sdk).unwrap();
     std::fs::write(
         sdk.join("SDKSettings.json"),
-        r#"{"DisplayName": "iOS 99.0"}"#,
+        r#"{"DisplayName": "iOS 99.0", "Version": "99.0"}"#,
     )
     .unwrap();
     let file = folder.join("sdk.tar.gz");
@@ -768,6 +768,76 @@ fn a_file_with_an_sdk_is_installed_for_the_user() {
         let text = String::from_utf8_lossy(&output.stdout);
         assert!(text.contains(place.to_str().unwrap()), "{text}");
     }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Without this, a build takes another SDK and does not say so.
+#[test]
+fn an_sdk_that_the_user_names_has_to_be_one() {
+    let folder = std::env::temp_dir().join(format!("paron_cli_no_sdk_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let sdk = folder.to_str().unwrap();
+    let paron = |arguments: &[&str]| {
+        let mut command = Command::new(binary());
+        command.args(arguments).env("IPHONEOS_SDK", sdk);
+        // Without this, `xcodebuild` is the one of Xcode on a Mac.
+        command.env("PARON_SWIFT_BUILD", "/nowhere");
+        command.output().unwrap()
+    };
+    let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
+    let settings = [
+        "xcodebuild",
+        "-project",
+        project.to_str().unwrap(),
+        "-target",
+        "HelloiOS",
+        "-sdk",
+        "iphoneos",
+        "-showBuildSettings",
+    ];
+    let missing = format!("{sdk} is not an SDK: it has no SDKSettings.json");
+    let of_variable = format!("IPHONEOS_SDK: {missing}");
+
+    let output = paron(&["doctor"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    let line = text.lines().find(|line| line.contains("iOS SDK")).unwrap();
+    assert!(line.starts_with("FAIL"), "{line}");
+    assert!(line.ends_with(&of_variable), "{line}");
+
+    let output = paron(&settings);
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(65), "{error}");
+    assert!(error.contains(&of_variable), "{error}");
+
+    // A build says it before anything about the signature.
+    let options = &settings[..settings.len() - 1];
+    let output = paron(&[options, &["build"]].concat());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(65), "{error}");
+    assert!(error.contains(&of_variable), "{error}");
+    assert!(!error.contains("identity"), "{error}");
+    let mut doctor = Command::new(binary());
+    let doctor = doctor.arg("doctor").env("IPHONESIMULATOR_SDK", sdk);
+    let output = doctor.output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    let expected = format!("IPHONESIMULATOR_SDK: {missing}");
+    assert!(text.contains(&expected), "{text}");
+    assert_eq!(output.status.code(), Some(1), "{text}");
+
+    // The option wins over the variable.
+    let other = folder.join("other");
+    let option = ["--sdk-root", other.to_str().unwrap()];
+    let output = paron(&[&settings[..], &option].concat());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(65), "{error}");
+    assert!(error.contains("other is not an SDK"), "{error}");
+    assert!(!error.contains("IPHONEOS_SDK"), "{error}");
+
+    // One that is damaged says where.
+    std::fs::write(folder.join("SDKSettings.json"), "{\n").unwrap();
+    let output = paron(&settings);
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("SDKSettings.json: EOF"), "{error}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
