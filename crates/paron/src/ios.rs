@@ -163,12 +163,18 @@ impl IosSdk {
     }
 }
 
-/// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`.
+/// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`. As with the tools of Apple,
+/// the variable can also name the app.
 pub fn developer_directory() -> Option<String> {
     if let Ok(dir) = std::env::var("DEVELOPER_DIR")
         && !dir.is_empty()
     {
-        return Some(dir);
+        let of_app = format!("{dir}/Contents/Developer");
+        return Some(if Path::new(&of_app).is_dir() {
+            of_app
+        } else {
+            dir
+        });
     }
     let output = std::process::Command::new("xcode-select")
         .arg("-p")

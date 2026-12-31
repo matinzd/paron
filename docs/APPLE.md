@@ -25,7 +25,8 @@ repository, a container image or a download.
 ## On a Mac
 
 Paron also runs on macOS, with the SDK of the Xcode that you chose with `xcode-select` or
-`DEVELOPER_DIR`. The commands are the same.
+`DEVELOPER_DIR`. When that one has no SDK for iOS, it takes the one of `/Applications/Xcode.app` or
+`Xcode-beta.app`. The commands are the same.
 
 ## Names
 
