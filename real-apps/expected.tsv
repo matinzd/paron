@@ -1,0 +1,41 @@
+# The apps of scripts/build-real-apps.sh: the name, whether it builds, why it stops, and a part of the error.
+ActualBudget	builds
+Audiobookshelf	builds
+Bark	builds
+Bluesky	builds
+BlueWallet	builds
+BookPlayer	builds
+Chatwoot	builds
+Clendar	builds
+Delta	builds
+Element	builds
+Fresh	builds
+FreshExpo	builds
+IceCubes	stops	It needs macros of Apple that are only for a Mac	external macro implementation type
+iNaturalist	builds
+JitsiMeet	builds
+Joplin	builds
+KeePassium	stops	CoreNFC in an app extension	CoreNFC
+Mastodon	builds
+Mattermost	builds
+Neocom	builds
+Nextcloud	builds
+NextcloudTalk	builds
+NMFearth	builds
+Notesnook	builds
+OpenEdX	stops	SwiftGen is a program for a Mac, and Xcode 27.2 refuses its code too	swiftgen: cannot execute binary file
+Phonetic	builds
+Pixy	builds
+PocketCasts	stops	Its generate_code needs the shell of a Mac and SwiftGen, a program for a Mac	generate_code] Error
+RocketChat	builds
+Seafile	builds
+Sill	builds
+Simplenote	stops	The oldest format of a data model, and the name of an included file in other letters	Version.public.xcconfig
+StandardNotes	stops	Xcode 27.2 refuses it too	call to consteval function 'fmt::
+Swiftfin	builds
+SwiftHub	builds
+Thunderbird	builds
+Tinode	builds
+UnstoppableWallet	builds
+VLC	builds
+Wikipedia	stops	It needs macros of Apple that are only for a Mac	external macro implementation type

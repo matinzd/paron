@@ -4,7 +4,7 @@
 #   scripts/compare-with-xcode.sh <folder for the results> [real-apps/<name>...]
 #
 # With names, it takes these apps of others from the folder real-apps in place of the examples. It
-# downloads their sources and runs their scripts.
+# downloads their sources and runs their scripts, so that works only on the Macs of GitHub.
 #
 # Paron builds as on Linux: with its own Swift Build, whose folder is in PARON_SWIFT_BUILD, and with
 # LLVM on the PATH. Only the Swift compiler and the macros are the ones of Xcode.

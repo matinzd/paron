@@ -513,6 +513,34 @@ Sometimes a script does not start (`Text file busy`), because its file is still 
 another program that Swift Build starts at the same moment. The next build goes on where that one
 stopped, so `paron` starts Swift Build once more, with a warning.
 
+### Build them again
+
+[`scripts/build-real-apps.sh`](../scripts/build-real-apps.sh) builds the apps of the folder
+[`real-apps`](../real-apps) on Linux, each in a container of its own, and compares the result with
+[`expected.tsv`](../real-apps/expected.tsv). It is an error when an app stops that has built before.
+When an app builds that has stopped before, or stops with another error, the list has to change. The
+folder for the results gets the logs and the apps. The tools are for a computer with arm64.
+
+This runs the scripts of these projects and of all their packages. So give them a virtual machine that
+sees no folder and no key of your computer. The script also closes the way from the containers to your
+computer and its network: without that, they reach programs that listen only on `127.0.0.1` of a Mac.
+On a Mac with [Colima](https://github.com/abiosoft/colima):
+
+```sh
+colima start -p paron-apps --activate=false --vm-type vz --cpu 4 --memory 8 --disk 60 \
+    --mount none --ssh-agent=false --ssh-config=false
+export DOCKER_CONTEXT=colima-paron-apps
+docker volume create sdk
+docker build -f docker/Dockerfile.linux-build -t paron-linux .
+docker run --rm -i -v sdk:/root/.local/share/paron paron-linux sh -c \
+    'cat >/tmp/sdk.tar.gz && target/release/paron sdk install /tmp/sdk.tar.gz' <ios-sdk-27.2.tar.gz
+scripts/build-real-apps.sh target/real-apps          # all of the list, for many hours
+scripts/build-real-apps.sh target/real-apps Bark     # only one
+```
+
+[`SDK.md`](SDK.md) says how to make the archive with the SDK. At the end, `colima delete -p paron-apps
+--data` removes the virtual machine with all that is in it.
+
 ## What it costs
 
 * Swift Build is 8.5 MB to download, and 49 MB on the disk.
@@ -686,9 +714,5 @@ where the case of the letters counts.
 Three apps of others are compared in the same way ([workflow](../.github/workflows/real-apps.yml)): Bark,
 Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-apps) says for each where its
 sources are and what to do before a build. The first two have a fixed commit. The new app is made each
-time, so its libraries can change. This downloads the sources and runs the scripts
-of the project, so on your own Mac do it only for an app that you trust:
-
-```sh
-scripts/compare-with-xcode.sh target/compare real-apps/Bark
-```
+time, so its libraries can change. This runs the scripts of these projects, so the script does it only
+on the Macs of GitHub, which are thrown away afterwards.

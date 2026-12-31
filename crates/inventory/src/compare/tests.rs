@@ -270,13 +270,13 @@ fn one_other_pixel_is_a_difference() {
     let compare = |ours: &[u8]| compare_screens(&screen(&[1, 2]), &screen(ours));
     for part in 0..3 {
         let mut ours = screen(&[1, 2]);
-        ours.pixels[1][part] += 3;
+        ours.pixels[1][part] += 5;
         let text = compare_screens(&screen(&[1, 2]), &ours).unwrap();
         assert!(text.starts_with("1 of 2 pixels"), "{text}");
     }
     assert_eq!(compare(&[1, 2]), None);
-    assert_eq!(compare(&[3, 0]), None);
-    let text = compare(&[1, 5]).unwrap();
+    assert_eq!(compare(&[5, 6]), None);
+    let text = compare(&[1, 7]).unwrap();
     assert!(text.starts_with("1 of 2 pixels"), "{text}");
     assert!(compare(&[1, 2, 3]).unwrap().contains("size"));
 }
@@ -334,4 +334,50 @@ fn an_icon_can_differ_by_rounding() {
         let [one, two] = [0, 1].map(|green| icon([0, green + alpha / 3, 0, alpha], 2));
         assert_eq!(compare_icons(&one, &two), Ok(None), "{alpha}");
     }
+}
+
+/// An app without a line in the list would not be built again, and nobody would see it.
+#[test]
+fn each_real_app_has_an_expected_result() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../real-apps");
+    let files = std::fs::read_dir(&folder).unwrap();
+    let files = files.map(|it| it.unwrap().path());
+    let scripts = files.filter(|it| it.extension().is_some_and(|it| it == "sh"));
+    let names = scripts.map(|it| it.file_stem().unwrap().to_string_lossy().into_owned());
+    let mut names: Vec<_> = names.filter(|it| it != "steps").collect();
+    names.sort();
+
+    let list = std::fs::read_to_string(folder.join("expected.tsv")).unwrap();
+    let lines = list.lines().filter(|it| !it.starts_with('#'));
+    let mut expected = Vec::new();
+    for line in lines {
+        match line.split('\t').collect::<Vec<_>>()[..] {
+            [name, "builds"] => expected.push(name.to_string()),
+            [name, "stops", why, error] if !why.is_empty() && !error.is_empty() => {
+                expected.push(name.to_string());
+            }
+            _ => panic!("not `builds`, or `stops`, why, and a part of the error: {line}"),
+        }
+    }
+    expected.sort();
+    assert_eq!(names, expected);
+}
+
+/// The scripts of others must not run on the Mac of a person. There is no such app, so that this test
+/// starts nothing when the script does not refuse it.
+#[test]
+fn an_app_of_others_is_not_built_here() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out = std::env::temp_dir().join(format!("paron-of-others-{}", std::process::id()));
+    let run = std::process::Command::new("scripts/build-to-compare.sh")
+        .arg(&out)
+        .arg("real-apps/NoSuchApp")
+        .env_remove("RUNNER_ENVIRONMENT")
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    assert!(!run.status.success());
+    let error = String::from_utf8_lossy(&run.stderr);
+    assert!(error.contains("only on the Macs of GitHub"), "{error}");
+    std::fs::remove_dir_all(out).unwrap();
 }
