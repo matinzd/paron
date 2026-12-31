@@ -1096,13 +1096,15 @@ fn a_setting_that_is_not_possible_on_linux_is_named_and_left_out() {
     let start = "buildSettings = {";
     let on = text.replace(
         start,
-        &format!("{start} {on} \"MERGED_BINARY_TYPE[sdk=iphone*]\" = manual;"),
+        &format!(
+            "{start} {on} \"MERGED_BINARY_TYPE[sdk=iphone*]\" = manual; OTHER_CFLAGS = \"-flto\";"
+        ),
     );
     std::fs::write(&file, on).unwrap();
     let output = build(&project, "HelloIOSObjC", &out.join("made"));
     let errors = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "{errors}");
-    for name in names.iter().chain(&["MERGED_BINARY_TYPE"]) {
+    for name in names.iter().chain(&["MERGED_BINARY_TYPE", "-flto"]) {
         let line = format!("{name} is not used: ");
         assert_eq!(errors.matches(&line).count(), 1, "{name}: {errors}");
     }

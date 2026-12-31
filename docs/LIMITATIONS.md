@@ -328,8 +328,9 @@ Swift Build applies the settings as Xcode does. These are left out, each with a 
 
 * **Sanitizers, code coverage and instruments for profiles.** The app needs a library that only Xcode
   has.
-* **Link-time optimization of C and Objective-C** (`LLVM_LTO`). The linker cannot read the files that
-  clang makes for it. The one of Swift works.
+* **Link-time optimization of C and Objective-C** (`LLVM_LTO`, or `-flto` in `OTHER_CFLAGS` or
+  `OTHER_CPLUSPLUSFLAGS`). The linker cannot read the files that clang makes for it, so `-flto` as an
+  option of one file stops the build with `Invalid record`. The one of Swift works.
 * **Merged libraries** (`MERGED_BINARY_TYPE`). The libraries stay separate, and the app has them.
 * **Typed allocators**, also as a part of `ENABLE_ENHANCED_SECURITY`, and pointer authentication.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`).
