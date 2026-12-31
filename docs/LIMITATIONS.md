@@ -168,7 +168,7 @@ look in dark mode too, and the build prints a warning.
 
 ## Asset catalogues
 
-Image sets, sprite atlases, data sets, symbol sets, colour sets, sticker packs and the app icon compile
+Image sets, sprite atlases, data sets, symbol sets, colour sets, sticker packs, launch images and the app icon compile
 into an `Assets.car` or files beside it. The build prints a warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 
 * **A JPEG of a sprite atlas that is not sRGB, or that is stored turned.** It is not in the picture that
@@ -186,6 +186,9 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   Ultralight-S, Regular-S and Black-S have margins, and another drawing in it has none. The symbol is
   left out, with a warning.
 * **A symbol for one language** (`locale`).
+* **A launch image that is a JPEG, a HEIC or a PDF file** is left out, with a warning. `actool` turns it
+  into a PNG. The same for a PDF, TIFF, GIF, BMP, JPEG 2000 or Photoshop file with the name of a PNG,
+  which `actool` copies.
 * **Slicing and alignment insets**, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**
