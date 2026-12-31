@@ -6,7 +6,7 @@ prepare() {
     package=$PWD/../StatefulMacro
     old=08a70fe6cfb0d1c1f577ad55ad9ee3d2368d78d4
     git clone -q --branch 0.2.1 https://github.com/LePips/StatefulMacro "$package" &&
-        (cd "$package" && perl -pi -e 'print "import Foundation\n" if $. == 1' \
+        (cd "$package" && change 'print "import Foundation\n" if $. == 1' \
             Sources/StatefulMacrosMacros/StatefulMacro+Input.swift &&
             git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qam "Import Foundation" &&
             git tag -f 0.2.1) &&

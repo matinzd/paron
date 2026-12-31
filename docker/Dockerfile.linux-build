@@ -7,9 +7,8 @@
 #   docker build -f docker/Dockerfile.linux-build -t paron-linux .
 # Run the tests:
 #   docker run --rm --platform linux/arm64 paron-linux
-FROM swift:6.4
-
-# Install Rust (to build Paron itself).
+# What a build of an app needs. The image for the real apps starts from here too.
+FROM swift:6.4 AS tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl git build-essential ca-certificates \
         # ld64.lld: Mach-O linking for iOS builds. The image bundles LLD 21; the
@@ -22,6 +21,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         bsdextrautils file rsync \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Rust (to build Paron itself).
+FROM tools
 ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:$PATH

@@ -13,6 +13,12 @@ export REAL_APPS=$PWD/real-apps
 paron tools /opt/paron-tools >/dev/null
 export PARON_TOOLS=/opt/paron-tools/Paron.xctoolchain/usr/bin
 
+# The first line of a log with an error, or its last line.
+reason() { # <log> <pattern>
+    line=$(grep -aE "$2" "$1" | grep -v 'Swift Build' | head -n 1)
+    echo "${line:-$(tail -n 1 "$1")}"
+}
+
 folder=.
 repository=
 configuration=Debug
@@ -35,7 +41,7 @@ if [ -n "$repository" ]; then
     git checkout -q FETCH_HEAD
 fi
 (prepare) >"$out/prepare.log" 2>&1 || {
-    echo "the steps before the build failed: $(grep -aiE 'error|\[!\]' "$out/prepare.log" | head -n 1)"
+    echo "the steps before the build failed: $(reason "$out/prepare.log" '(^|[^a-z])[Ee]rror:|\[!\]')"
     exit 1
 }
 
@@ -46,7 +52,7 @@ cd "$folder"
 # shellcheck disable=SC2086 # Several arguments, none with a space.
 paron xcodebuild build $arguments -configuration "$configuration" ARCHS=arm64 \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath $work/build >"$out/build.log" 2>&1 || {
-    grep -aE '(^|: )(fatal )?error:' "$out/build.log" | grep -v 'Swift Build' | head -n 1 || tail -n 1 "$out/build.log"
+    reason "$out/build.log" '(^|: )(fatal )?error:| Error [0-9]+$|Exec format error'
     exit 1
 }
 cd "$work/build/Build/Products/$configuration-iphonesimulator"

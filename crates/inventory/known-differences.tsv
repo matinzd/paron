@@ -59,4 +59,4 @@ Thunderbird	Thunderbird	only Xcode: needs _swift_getTypeByMangledNameInContextIn
 Thunderbird	Thunderbird	only Xcode: needs _uname	The linker of LLVM takes more code away that nothing calls.
 Thunderbird	Thunderbird	only Xcode: loads /usr/lib/swift/libswift_Builtin_float.dylib *	Only the code that the linker of LLVM takes away uses it.
 Thunderbird	Assets.car	only Xcode: *Image * (BitsPerComponent 16, ColorModel RGB, Colorspace extended srgb, *	Xcode stores a picture with colours outside sRGB once more for a wide screen. Paron warns about it (issue 341).
-Thunderbird		591 of 3162132 pixels of the screen are different	The logo has colours outside sRGB. Paron stores it in sRGB, and warns about it (issue 341).
+Thunderbird		487 of 3162132 pixels of the screen are different	The logo has colours outside sRGB. Paron stores it in sRGB, and warns about it (issue 341).

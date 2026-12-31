@@ -2,6 +2,11 @@
 # What the apps in this folder share. The file of an app calls it in `prepare`, in the folder of its
 # sources. On a Mac, the steps for Linux do nothing.
 
+# Change lines of files with an expression of Perl. A file that is not there is an error.
+change() { # <expression> <file>...
+    perl -Mwarnings=FATAL,inplace -pi -e "$@"
+}
+
 is_linux() { [ "$(uname)" = Linux ]; }
 
 # `pod install` in a folder. docs/SWIFT_BUILD.md says why it needs these variables on Linux.
@@ -46,7 +51,7 @@ only_on_a_mac() { # <project.pbxproj> <start of the script, as the file has it>
         echo "error: no script in $1 starts with $2" >&2
         return 1
     }
-    START=$2 perl -pi -e \
+    START=$2 perl -Mwarnings=FATAL,inplace -pi -e \
         's/shellScript = "\K(?=\Q$ENV{START}\E)/[ \\"\$(uname)\\" = Darwin ] || exit 0\\n/' "$1"
 }
 
@@ -55,7 +60,7 @@ only_on_a_mac() { # <project.pbxproj> <start of the script, as the file has it>
 screens_on_linux() { # <folder with node_modules>...
     is_linux || return 0
     for folder in "$@"; do
-        perl -pi -e 's/^static constexpr auto DEFAULT_TITLE/static const auto DEFAULT_TITLE/' \
+        change 's/^static constexpr auto DEFAULT_TITLE/static const auto DEFAULT_TITLE/' \
             "$folder/node_modules/react-native-screens/ios/RNSScreenStackHeaderConfig.mm" || return
     done
 }

@@ -518,11 +518,13 @@ stopped, so `paron` starts Swift Build once more, with a warning.
 [`scripts/build-real-apps.sh`](../scripts/build-real-apps.sh) builds the apps of the folder
 [`real-apps`](../real-apps) on Linux, each in a container of its own, and compares the result with
 [`expected.tsv`](../real-apps/expected.tsv). It is an error when an app stops that has built before.
-When an app builds that has stopped before, the list has to change. The folder for the results gets
-the logs and the apps.
+When an app builds that has stopped before, or stops with another error, the list has to change. The
+folder for the results gets the logs and the apps. The tools are for a computer with arm64.
 
 This runs the scripts of these projects and of all their packages. So give them a virtual machine that
-sees no folder and no key of your computer. On a Mac with [Colima](https://github.com/abiosoft/colima):
+sees no folder and no key of your computer. The script also closes the way from the containers to your
+computer and its network: without that, they reach programs that listen only on `127.0.0.1` of a Mac.
+On a Mac with [Colima](https://github.com/abiosoft/colima):
 
 ```sh
 colima start -p paron-apps --activate=false --vm-type vz --cpu 4 --memory 8 --disk 60 \
@@ -712,9 +714,5 @@ where the case of the letters counts.
 Three apps of others are compared in the same way ([workflow](../.github/workflows/real-apps.yml)): Bark,
 Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-apps) says for each where its
 sources are and what to do before a build. The first two have a fixed commit. The new app is made each
-time, so its libraries can change. This downloads the sources and runs the scripts
-of the project, so on your own Mac do it only for an app that you trust:
-
-```sh
-scripts/compare-with-xcode.sh target/compare real-apps/Bark
-```
+time, so its libraries can change. This runs the scripts of these projects, so the script does it only
+on the Macs of GitHub, which are thrown away afterwards.

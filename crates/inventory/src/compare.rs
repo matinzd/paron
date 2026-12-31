@@ -543,8 +543,9 @@ fn property_lists(data: &[u8]) -> Vec<Plist> {
 /// `None` when two screens look the same, without the bar with the clock. The system draws that, and
 /// the simulator sometimes draws a black area around the camera too.
 fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
-    /// Nobody sees such a step. The panels of glass in Bark have some.
-    const NOISE: u8 = 2;
+    /// Nobody sees such a step. The panels of glass in Bark have some, and the shadows in Fresh have
+    /// steps of 3 in some runs.
+    const NOISE: u8 = 4;
     if (theirs.width, theirs.height) != (ours.width, ours.height) {
         return Some("the screens have another size".to_string());
     }
