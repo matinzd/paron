@@ -196,7 +196,11 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let mut targets = settings_of_targets(&description.objects, request.configuration, &scope);
     for (name, reason) in not_possible(&targets) {
         eprintln!("paron: warning: {}", left_out_setting(name, reason));
-        if name != "ENABLE_ENHANCED_SECURITY" {
+        if name == LTO {
+            for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
+                add_words(&mut settings, name, ["-fno-lto"]);
+            }
+        } else if name != "ENABLE_ENHANCED_SECURITY" {
             settings.insert(name.to_string(), "NO".to_string());
         }
     }
@@ -645,6 +649,10 @@ fn contents<'a>(objects: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a V
 const RUNTIME: &str = "the library that the app needs for it is only in Xcode";
 const ALLOCATORS: &str = "the clang of Linux has no typed allocators";
 
+/// The option for clang that asks for the same as `LLVM_LTO`.
+const LTO: &str = "-flto";
+const NO_LTO: &str = "the linker of Linux cannot read the files that clang makes for it";
+
 /// The settings that stop a build on Linux, or that nothing applies, and why. The app works
 /// without each of them.
 const NOT_POSSIBLE: [(&str, &str); 13] = [
@@ -654,10 +662,7 @@ const NOT_POSSIBLE: [(&str, &str); 13] = [
     ("CLANG_COVERAGE_MAPPING", RUNTIME),
     ("GCC_INSTRUMENT_PROGRAM_FLOW_ARCS", RUNTIME),
     ("CLANG_INSTRUMENT_FOR_OPTIMIZATION_PROFILING", RUNTIME),
-    (
-        "LLVM_LTO",
-        "the linker of Linux cannot read the files that clang makes for it",
-    ),
+    ("LLVM_LTO", NO_LTO),
     (
         "MERGED_BINARY_TYPE",
         "the linker of Linux cannot merge libraries",
@@ -707,16 +712,23 @@ fn settings_of_targets<'a>(
     all
 }
 
-/// The settings of the targets that are not possible here.
+/// The settings of the targets that are not possible here, and such options for clang.
 fn not_possible(targets: &[(&Value, ResolvedSettings)]) -> Vec<(&'static str, &'static str)> {
     let is_on = |name: &str| {
         let mut values = targets.iter().map(|(_, it)| it.text(name));
         values.any(|it| !["", "NO", "none", "compiler-default"].contains(&it))
     };
-    NOT_POSSIBLE
-        .into_iter()
-        .filter(|(name, _)| is_on(name))
-        .collect()
+    let mut all = NOT_POSSIBLE.to_vec();
+    all.retain(|(name, _)| is_on(name));
+    let mut options = targets.iter().flat_map(|(_, it)| {
+        let mut options = it.list("OTHER_CFLAGS");
+        options.extend(it.list("OTHER_CPLUSPLUSFLAGS"));
+        options
+    });
+    if options.any(|it| it == LTO || it.starts_with("-flto=")) {
+        all.push((LTO, NO_LTO));
+    }
+    all
 }
 
 /// What to say about a setting that is [`not_possible`].
@@ -1473,8 +1485,20 @@ mod tests {
                 .unwrap()
                 .objects;
             let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
-            assert_eq!(found.len(), 1, "{kind}");
-            assert_eq!(found[0].0, "LLVM_LTO");
+            assert_eq!(found, [("LLVM_LTO", NO_LTO)], "{kind}");
+        }
+        for (options, is_found) in [
+            ("OTHER_CFLAGS = -g -flto", true),
+            ("OTHER_CPLUSPLUSFLAGS = -flto=thin", true),
+            ("OTHER_CFLAGS = -DNAME=-flto", false),
+            ("OTHER_CFLAGS = -fno-lto -flto-jobs=4", false),
+        ] {
+            fs::write(folder.join("Below/a.xcconfig"), options).unwrap();
+            let objects = crate::pif::read_without_packages(&project, &Scope::default());
+            let objects = objects.unwrap().objects;
+            let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
+            let expected = is_found.then_some((LTO, NO_LTO));
+            assert_eq!(found, Vec::from_iter(expected), "{options}");
         }
         fs::remove_dir_all(&folder).unwrap();
     }
