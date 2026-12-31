@@ -136,8 +136,8 @@ fn include(line: &str) -> Option<(bool, &str)> {
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Named {
     headers: BTreeSet<PathBuf>,
-    /// The folders of a header that the code names in another case too. Then clang looks for the other
-    /// headers in them with that name.
+    /// The folders of a header that the code names in another case too, and the one above them. Then
+    /// clang looks for the other headers in them with that name.
     folders: BTreeSet<PathBuf>,
 }
 
@@ -175,6 +175,9 @@ impl Contents {
             }
         }
         if let Some(header) = others.pop_if(|it| it.is_file()) {
+            // The one above too, for a header there that this one names with `..`.
+            let above = others.first().and_then(|it| it.parent());
+            found.folders.extend(above.map(Path::to_path_buf));
             found.folders.extend(others);
             found.headers.insert(header);
         }
@@ -401,7 +404,7 @@ mod tests {
             #import <onlynear.h>
             #import <Lost.h>
             #endif
-            near a; button b; kit c; right d; deep e; linked f; first g; part h; label i; up j;";
+            near a; button b; kit c; right d; deep e; linked f; first g; part h; label i; up j; top k;";
         for (file, text) in [
             (app.join("main.m"), code),
             (app.join("NearView.h"), "typedef int near;"),
@@ -409,10 +412,11 @@ mod tests {
             (app.join("Right.h"), "typedef int right;"),
             (
                 app.join("Parts/In/Part.h"),
-                "#import \"Label.h\"\n#import \"../Up.h\"\ntypedef int part;",
+                "#import \"Label.h\"\n#import \"../Up.h\"\n#import \"../../Top.h\"\ntypedef int part;",
             ),
             (app.join("Parts/In/Label.h"), "typedef int label;"),
             (app.join("Parts/Up.h"), "typedef int up;"),
+            (app.join("Top.h"), "typedef int top;"),
             (other.join("deep/er/Deep.h"), "typedef int deep;"),
             (other.join("Left.framework/Left.h"), ""),
             (folder.join("Links/Linked.h"), "typedef int linked;"),
@@ -483,7 +487,13 @@ mod tests {
         if cfg!(target_os = "linux") {
             headers.push(app.join("Both.h"));
         }
-        let parts = [app.join("Parts"), app.join("Parts/In"), public.join("Kit")];
+        let parts = [
+            app.clone(),
+            app.join("Parts"),
+            app.join("Parts/In"),
+            public.clone(),
+            public.join("Kit"),
+        ];
         let expected = Named {
             headers: BTreeSet::from_iter(headers),
             folders: parts.into(),
