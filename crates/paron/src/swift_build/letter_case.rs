@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use crate::settings::{ResolvedSettings, matches_pattern};
+use crate::settings::{ResolvedSettings, matches_pattern, standardized};
 
 /// Whether a file of a project is a framework outside the SDK, which code names in the right case
 /// already. CocoaPods writes the whole path of a framework of the SDK.
@@ -39,24 +39,28 @@ pub(super) fn headers_of(sdk: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(headers)
 }
 
-/// The folders in which a target looks for headers, but not the ones in the folder of the build.
-pub(super) fn header_folders(settings: &ResolvedSettings, build: &Path) -> Vec<PathBuf> {
+/// The folders in which a target looks for headers, but not the ones that a build makes in the folder
+/// for derived data.
+pub(super) fn header_folders(settings: &ResolvedSettings, derived_data: &Path) -> Vec<PathBuf> {
     // As in Swift Build, which gives these folders to clang.
     const MOST_FOLDERS: usize = 1024;
     let project = Path::new(settings.text("SRCROOT"));
     let [left_out, wanted] = ["EXCLUDED", "INCLUDED"]
         .map(|it| settings.list(&format!("{it}_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES")));
+    let plain = |path: &Path| PathBuf::from(standardized(&path.to_string_lossy()));
+    let made = ["Build", "SourcePackages"].map(|it| plain(&derived_data.join(it)));
+    let is_made = |folder: &Path| made.iter().any(|it| plain(folder).starts_with(it));
     let is_wanted = |folder: &PathBuf| {
         let name = folder.file_name().unwrap_or_default().to_string_lossy();
         let is_in = |patterns: &[String]| patterns.iter().any(|it| matches_pattern(it, &name));
-        !folder.starts_with(build) && (!is_in(&left_out) || is_in(&wanted)) && folder.is_dir()
+        !is_made(folder) && (!is_in(&left_out) || is_in(&wanted)) && folder.is_dir()
     };
     let names = ["HEADER_SEARCH_PATHS", "USER_HEADER_SEARCH_PATHS"];
     let mut folders = Vec::new();
     for path in names.into_iter().flat_map(|it| settings.list(it)) {
         let recursive = path.strip_suffix("/**");
         let start = project.join(recursive.unwrap_or(&path));
-        if start.starts_with(build) {
+        if is_made(&start) {
             continue;
         }
         if recursive.is_none() {
@@ -132,8 +136,8 @@ fn include(line: &str) -> Option<(bool, &str)> {
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Named {
     headers: BTreeSet<PathBuf>,
-    /// The folder of a header, when the code names it in another case too. Then clang looks for the
-    /// other headers in it with that name.
+    /// The folders of a header that the code names in another case too. Then clang looks for the other
+    /// headers in them with that name.
     folders: BTreeSet<PathBuf>,
 }
 
@@ -153,10 +157,9 @@ impl Contents {
     /// Look for a header below a folder, and note it when its name has another case.
     fn find(&mut self, folder: &Path, name: &str, found: &mut Named) {
         let mut path = folder.to_path_buf();
-        // Whether the folders in the name have the right case, and all of it.
-        let (mut has_exact_folders, mut is_exact) = (true, true);
+        // The header, and the folders before it, from the first one with another case.
+        let mut others = Vec::new();
         for part in Path::new(name).components() {
-            has_exact_folders = is_exact;
             let Component::Normal(part) = part else {
                 path.push(part);
                 continue;
@@ -165,20 +168,16 @@ impl Contents {
             let Some(names) = self.names(&path).get(&part.to_ascii_lowercase()) else {
                 return;
             };
-            if let Some(exact) = names.iter().find(|it| **it == part) {
-                path.push(exact);
-            } else {
-                path.push(&names[0]);
-                is_exact = false;
+            let exact = names.iter().find(|it| **it == part);
+            path.push(exact.unwrap_or(&names[0]));
+            if exact.is_none() || !others.is_empty() {
+                others.push(path.clone());
             }
         }
-        if is_exact || !path.is_file() {
-            return;
+        if let Some(header) = others.pop_if(|it| it.is_file()) {
+            found.folders.extend(others);
+            found.headers.insert(header);
         }
-        if !has_exact_folders {
-            found.folders.extend(path.parent().map(Path::to_path_buf));
-        }
-        found.headers.insert(path);
     }
 
     fn names(&mut self, folder: &Path) -> &HashMap<String, Vec<String>> {
@@ -392,31 +391,35 @@ mod tests {
             #import \"deep.h\"
             #import \"linked.h\"
             #import <config.h>
-            #import \"parts/part.h\"
+            #import \"parts/in/part.h\"
             #if 0
             #import \"both.h\"
+            #import \"BOTH.h\"
             #import \"made.h\"
+            #import \"got.h\"
             #import \"left.h\"
             #import <onlynear.h>
             #import <Lost.h>
             #endif
-            near a; button b; kit c; right d; deep e; linked f; first g; part h; label i;";
+            near a; button b; kit c; right d; deep e; linked f; first g; part h; label i; up j;";
         for (file, text) in [
             (app.join("main.m"), code),
             (app.join("NearView.h"), "typedef int near;"),
             (app.join("OnlyNear.h"), ""),
             (app.join("Right.h"), "typedef int right;"),
             (
-                app.join("Parts/Part.h"),
-                "#import \"Label.h\"\ntypedef int part;",
+                app.join("Parts/In/Part.h"),
+                "#import \"Label.h\"\n#import \"../Up.h\"\ntypedef int part;",
             ),
-            (app.join("Parts/Label.h"), "typedef int label;"),
+            (app.join("Parts/In/Label.h"), "typedef int label;"),
+            (app.join("Parts/Up.h"), "typedef int up;"),
             (other.join("deep/er/Deep.h"), "typedef int deep;"),
             (other.join("Left.framework/Left.h"), ""),
             (folder.join("Links/Linked.h"), "typedef int linked;"),
             (folder.join("First/Config.h"), "typedef int first;"),
             (folder.join("Second/config.h"), "typedef int second;"),
-            (build.join("Made.h"), ""),
+            (build.join("Build/Made.h"), ""),
+            (build.join("SourcePackages/Got.h"), ""),
             (folder.join("Pods/Kit/KitView.h"), "typedef int kit;"),
             (folder.join("Pods/Kit/KitButton.h"), "typedef int button;"),
         ] {
@@ -434,6 +437,7 @@ mod tests {
             (folder.join("Pods/Kit"), public.join("Kit")),
             (folder.join("Links"), other.join("link")),
             (other.clone(), other.join("loop")),
+            (other.clone(), other.join("loop2")),
             (build.clone(), other.join("made")),
         ] {
             std::os::unix::fs::symlink(target, link).unwrap();
@@ -452,41 +456,48 @@ mod tests {
         let mut folders = header_folders(
             &settings(&[(
                 "HEADER_SEARCH_PATHS",
-                &format!(".build Lost {public_paths} First Second"),
+                &format!(".build/Build Lost {public_paths} First Second"),
             )]),
-            &build,
+            &app.join("../.build"),
         );
         folders.extend(header_folders(
             &settings(&[
-                ("USER_HEADER_SEARCH_PATHS", "Other/** .build/**"),
+                ("USER_HEADER_SEARCH_PATHS", "Other/** App/../.build/**"),
                 (
                     "EXCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES",
-                    "*.framework loop made",
+                    "*.framework loop* made",
                 ),
             ]),
             &build,
         ));
         let named = headers_in_other_case(&[app.join("main.m"), app.join("Lost.m")], &folders);
-        let headers = [
+        let mut headers = vec![
             app.join("NearView.h"),
-            app.join("Parts/Part.h"),
+            app.join("Parts/In/Part.h"),
             folder.join("First/Config.h"),
             other.join("deep/er/Deep.h"),
             other.join("link/Linked.h"),
             public.join("Kit/KitButton.h"),
             public.join("Kit/KitView.h"),
         ];
+        if cfg!(target_os = "linux") {
+            headers.push(app.join("Both.h"));
+        }
+        let parts = [app.join("Parts"), app.join("Parts/In"), public.join("Kit")];
         let expected = Named {
-            headers: headers.into(),
-            folders: [app.join("Parts"), public.join("Kit")].into(),
+            headers: BTreeSet::from_iter(headers),
+            folders: parts.into(),
         };
         assert_eq!(named, expected);
 
-        // Folders that hold each other come to an end, and the build is not a part of it.
-        let all = header_folders(&settings(&[("HEADER_SEARCH_PATHS", "./**")]), &build);
-        assert!(all.contains(&other.join("loop/loop")));
-        assert!(all.len() <= 1024);
-        assert!(all.iter().all(|it| !it.starts_with(&build)));
+        // Folders that hold each other come to an end, and what the build makes is not a part of it.
+        let all =
+            |build: &Path| header_folders(&settings(&[("HEADER_SEARCH_PATHS", "./**")]), build);
+        assert_eq!(all(&build).len(), 1024);
+        assert!(!all(&build).contains(&build.join("Build")));
+        assert!(!all(&build).contains(&build.join("SourcePackages")));
+        // The folder of the project can also be the one for derived data.
+        assert!(all(&folder).contains(&app));
 
         let list = list([], [], &build, &named, &[], &folder);
         let file = folder.join("list.json");
