@@ -51,7 +51,7 @@ pub fn run() -> Vec<Check> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let sdk = crate::ios::IosSdk::discover(None);
     let swift = match &sdk {
-        Ok(Some(sdk)) => crate::ios::SwiftToolchain::for_sdk(sdk),
+        Ok(Some(sdk)) => Some(crate::ios::SwiftToolchain::for_sdk(sdk)),
         _ => None,
     };
 
@@ -62,7 +62,7 @@ pub fn run() -> Vec<Check> {
     });
     checks.push(swiftc_check(
         find_program("swiftc", &path).as_deref(),
-        swift.as_ref(),
+        swift.as_ref().and_then(|it| it.as_ref().ok()),
     ));
 
     // The Mach-O linker. On macOS the compiler's own linker is Apple's `ld`,
@@ -103,23 +103,20 @@ pub fn run() -> Vec<Check> {
                 format!("{} ({})", sdk.name, sdk.root.display()),
             ));
             // Swift support needs the SDK's Swift modules.
-            match &swift {
-                Some(swift) => {
-                    let expected = swift
-                        .expected_version
-                        .clone()
-                        .unwrap_or_else(|| "unknown".to_string());
-                    let detail = match &swift.expected_tag {
+            checks.extend(swift.map(|swift| match swift {
+                Ok(swift) => {
+                    let expected = swift.expected_version;
+                    let detail = match swift.expected_tag {
                         Some(tag) => format!("{expected}, built by {tag}"),
-                        None => expected.clone(),
+                        None => expected,
                     };
-                    checks.push(Check::pass("Swift modules", detail));
+                    Check::pass("Swift modules", detail)
                 }
-                None => checks.push(Check::fail(
+                Err(error) => Check::fail(
                     "Swift modules",
-                    "the SDK carries no Swift modules; only Objective-C sources build",
-                )),
-            }
+                    format!("{error}. Only Objective-C sources build"),
+                ),
+            }));
         }
         Err(error) => {
             checks.push(Check::fail("iOS SDK", error));
@@ -240,14 +237,18 @@ fn swiftc_check(swiftc: Option<&Path>, sdk: Option<&crate::ios::SwiftToolchain>)
             "install a Swift toolchain; for Swift apps it must match the SDK's Swift version",
         );
     };
+    let version = match crate::swift::version_of(&[swiftc.display().to_string()]) {
+        Ok(version) => version,
+        Err(error) => return Check::fail("swiftc", error),
+    };
     match sdk {
-        Some(sdk) if sdk.version_matches(swiftc) == Some(false) => Check::fail(
+        Some(sdk) if !sdk.is_for(&version) => Check::fail(
             "swiftc",
             format!(
-                "{} is not Swift {}, which the SDK's modules need; install that toolchain \
-                 (Objective-C apps build without it)",
+                "{} is Swift {version}, and the SDK's modules need Swift {}; install that \
+                 toolchain (Objective-C apps build without it)",
                 swiftc.display(),
-                sdk.expected_version.as_deref().unwrap_or("(unknown)"),
+                sdk.expected_version,
             ),
         ),
         _ => Check::pass("swiftc", swiftc.display().to_string()),
@@ -364,7 +365,7 @@ mod tests {
         std::fs::set_permissions(&swiftc, std::fs::Permissions::from_mode(0o755)).unwrap();
         let sdk = |version: &str| crate::ios::SwiftToolchain {
             expected_tag: None,
-            expected_version: Some(version.to_string()),
+            expected_version: version.to_string(),
         };
 
         let wrong = swiftc_check(Some(&swiftc), Some(&sdk("6.4.2")));
@@ -372,6 +373,11 @@ mod tests {
         assert!(wrong.detail.contains("6.4.2"), "got {}", wrong.detail);
         assert!(swiftc_check(Some(&swiftc), Some(&sdk("6.1"))).ok);
         assert!(swiftc_check(Some(&swiftc), None).ok);
+        // As that of `swiftly` without a toolchain.
+        std::fs::write(&swiftc, "#!/bin/sh\necho 'no toolchain' >&2\nexit 1\n").unwrap();
+        let broken = swiftc_check(Some(&swiftc), None);
+        assert!(!broken.ok);
+        assert!(broken.detail.contains("no toolchain"), "{}", broken.detail);
         assert!(!swiftc_check(None, None).ok);
     }
 }
