@@ -515,7 +515,6 @@ impl<'a> Translator<'a> {
         // What only Xcode's own windows use.
         keys.ignore(&[
             "organization",
-            "class-prefix",
             "build-independent-targets-in-parallel",
             "products-group",
             "last-upgrade",
@@ -537,6 +536,11 @@ impl<'a> Translator<'a> {
                 return Err(place.error(&message));
             }
             self.configurations.push(configuration);
+        }
+
+        if let Some(prefix) = keys.text("class-prefix")? {
+            let attributes = vec![("CLASSPREFIX".to_string(), prefix.into())];
+            set(&mut fields, "attributes", Plist::from(attributes));
         }
 
         for place in keys.list("packages")? {
