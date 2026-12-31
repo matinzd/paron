@@ -425,6 +425,7 @@ pub(crate) mod tests {
                 (0, 0) => b"not a picture".to_vec(),
                 (0, _) => b"GIF89a".to_vec(),
                 size if file.starts_with("jpeg") || file.ends_with(".jpg") => jpeg(size),
+                _ if *file == "moved.pdf" => pdf("/MediaBox [100.2 0 868.2 1024]"),
                 (width, height) if file.ends_with(".pdf") => {
                     pdf(&format!("/MediaBox [0 0 {width} {height}]"))
                 }
@@ -614,7 +615,7 @@ pub(crate) mod tests {
                 options,
             )
         };
-        for file in ["pad.jpg", "pad.pdf"] {
+        for file in ["pad.jpg", "pad.pdf", "moved.pdf"] {
             let compiled = compile_pad(file, (768, 1024)).unwrap();
             let message =
                 format!("{file} is not a PNG file, which is not supported here: left out");
@@ -629,8 +630,6 @@ pub(crate) mod tests {
         // The part that is cut off counts too, and nothing is rounded.
         let cropped = pdf("/MediaBox [0 0 768.5 1024] /CropBox [0 0 100 100]");
         assert_eq!(size_of(&cropped), Some((768.5, 1024.0)));
-        let moved = pdf("/MediaBox [100.2 0 868.2 1024]");
-        assert!(is_size(size_of(&moved).unwrap(), (768, 1024)));
         assert!(!is_size((768.5, 1024.0), (768, 1024)));
         let gif = compile_pad("gif.png", (0, 1)).unwrap();
         let message = "gif.png is not a PNG file, which is not supported here: left out";
