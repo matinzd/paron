@@ -62,7 +62,7 @@ open_app "$device" "$app" "$out/$name.png" 30 || {
     for report in ~/Library/Logs/DiagnosticReports/*.ips; do
         [ ! -f "$report" ] || tail -n +2 "$report" | jq -c --arg app "$(basename "$program")" \
             'select(.procName == $app or .procName == "backboardd") |
-            .procName, .exception, .termination, .asi, [.threads[.faultingThread // 0].frames[:15][].symbol]' >&2
+            .procName, .exception, .termination, .asi, [.threads[.faultingThread // 0]?.frames[:15][]?.symbol]' >&2
     done
     exit 1
 }

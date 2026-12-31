@@ -396,7 +396,7 @@ fn a_real_app_with_another_result_is_an_error() {
     std::fs::remove_file(results).unwrap();
 }
 
-/// The scripts of others must not run on the Mac of a person, and their apps must not open there. There
+/// The scripts of others must not run on the computer of a person, and their apps must not open there. There
 /// is no such app, so that this test starts nothing when a script does not refuse it.
 #[test]
 fn an_app_of_others_is_not_built_or_opened_here() {
@@ -412,22 +412,16 @@ fn an_app_of_others_is_not_built_or_opened_here() {
         ("open-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
         ("build-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
     ] {
-        // On Linux, it runs in a container.
-        if cfg!(target_os = "linux") && script == "build-real-app.sh" {
-            continue;
-        }
         let run = std::process::Command::new(Path::new("scripts").join(script))
             .args([first, second])
             .env_remove("RUNNER_ENVIRONMENT")
+            .env_remove("REAL_APPS_IMAGE")
             .current_dir(&folder)
             .output()
             .unwrap();
         assert!(!run.status.success());
         let error = String::from_utf8_lossy(&run.stderr);
-        assert!(
-            error.contains("only on the Macs of GitHub"),
-            "{script}: {error}"
-        );
+        assert!(error.contains("is an app of others"), "{script}: {error}");
     }
     std::fs::remove_dir_all(out).unwrap();
 }

@@ -4,7 +4,7 @@
 #   scripts/build-real-app.sh <name> <folder for the logs and the app>
 #
 # This runs the scripts of others, so on a Mac it runs only on one of GitHub
-# (.github/workflows/real-apps.yml), after scripts/tools-of-linux.sh. On Linux, use the container of
+# (.github/workflows/real-apps.yml), after scripts/tools-of-linux.sh, and on Linux only in the image of
 # real-apps/Dockerfile.
 set -eu
 
@@ -25,7 +25,12 @@ repository=
 configuration=Debug
 # shellcheck source=real-apps/steps.sh
 . real-apps/steps.sh
-is_linux || on_a_mac_of_github "$name"
+if ! is_linux; then
+    on_a_mac_of_github "$name"
+elif [ -z "${REAL_APPS_IMAGE:-}" ]; then
+    echo "error: $name is an app of others, and is built only in the image of real-apps/Dockerfile" >&2
+    exit 1
+fi
 # shellcheck source=real-apps/Bark.sh
 . "real-apps/$name.sh"
 
