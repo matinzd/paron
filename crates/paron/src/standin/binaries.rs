@@ -867,7 +867,7 @@ fn join(args: &[String]) -> Result<i32> {
             "-platform_version" => {
                 args.nth(2);
             }
-            "-r" | "-demangle" | "-dynamic" | "-no_deduplicate" | "-w" => {}
+            "-r" | "-demangle" | "-dynamic" | "-export_dynamic" | "-no_deduplicate" | "-w" => {}
             level if OPTIMIZATIONS.contains(&level) => {}
             other if ["-F", "-L", "-l"].iter().any(|it| other.starts_with(it)) => {}
             other => {
@@ -1009,6 +1009,7 @@ mod tests {
         let (kit, info) = (path("Kit.o"), path("info"));
         let mut call = strings(&[
             "-r",
+            "-export_dynamic",
             "-arch",
             "arm64",
             "-dependency_info",

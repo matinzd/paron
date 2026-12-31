@@ -600,8 +600,9 @@ fn add_libraries(settings: &mut Settings, folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// With `ENABLE_TESTABILITY`, an app keeps code that only its tests use. The option for it is
-/// `-rdynamic`, which clang leaves out without a message when it does not know the linker.
+/// With `ENABLE_TESTABILITY`, a program keeps code that only its tests use. Swift Build gives
+/// `-rdynamic` to clang for it, and clang gives `-export_dynamic` to the linker. But it leaves that out
+/// without a message when it does not know the version of the linker.
 fn keep_code_for_tests(settings: &mut Settings) {
     for (is_on, options) in [("YES", "-Xlinker -export_dynamic"), ("NO", "")] {
         settings.insert(format!("PARON_EXPORT_{is_on}"), options.to_string());
@@ -1275,6 +1276,17 @@ mod tests {
         assert_eq!(without.get(&name).map(String::as_str), value);
         let own = Settings::from([(name.clone(), "YES".to_string())]);
         assert_eq!(settings(&own, Path::new("/cache"))[&name], "YES");
+    }
+
+    #[test]
+    fn code_for_tests_stays_in_the_program() {
+        let mut settings = Settings::new();
+        keep_code_for_tests(&mut settings);
+        let expected = "$(inherited) $(PARON_EXPORT_$(LD_EXPORT_GLOBAL_SYMBOLS))";
+        assert_eq!(settings["OTHER_LDFLAGS"], expected);
+        for (value, options) in [("YES", "-Xlinker -export_dynamic"), ("NO", "")] {
+            assert_eq!(settings[&format!("PARON_EXPORT_{value}")], options);
+        }
     }
 
     #[test]
