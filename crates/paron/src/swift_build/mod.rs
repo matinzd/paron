@@ -267,7 +267,24 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let headers = letter_case::headers_of(&root)
             .map_err(|error| format!("{}: {error}", root.display()))?;
         let folder = platform.join("headers");
-        let list = letter_case::list(files, settings_of_used, &products, &headers, &folder);
+        let mut named = letter_case::Named::default();
+        for (project, files) in c_files(&description.objects) {
+            let own = settings_of_used.clone();
+            let own = own.filter(|it| Path::new(it.text("SRCROOT")) == project);
+            let folders: BTreeSet<_> = own
+                .flat_map(|it| letter_case::header_folders(it, request.derived_data))
+                .collect();
+            let folders: Vec<_> = folders.into_iter().collect();
+            named.extend(letter_case::headers_in_other_case(&files, &folders));
+        }
+        let list = letter_case::list(
+            files,
+            settings_of_used,
+            &products,
+            &named,
+            &headers,
+            &folder,
+        );
         let options = letter_case::options(&write("letter-case.json", &list)?, &folder);
         for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
             add_words(&mut settings, name, options.iter().map(String::as_str));
@@ -896,6 +913,34 @@ fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &s
     found
 }
 
+/// The folder of each project, and the full paths of its files with C, C++ or Objective-C.
+fn c_files(objects: &Value) -> Vec<(&Path, Vec<PathBuf>)> {
+    let projects = contents(objects, "project").map(|it| &it["contents"]);
+    let files = projects.map(|project| {
+        let root = Path::new(project["projectDirectory"].as_str().unwrap_or_default());
+        let mut nodes = vec![(&project["groupTree"], root.to_path_buf())];
+        let mut files = Vec::new();
+        while let Some((node, folder)) = nodes.pop() {
+            let path = node["path"].as_str().unwrap_or_default();
+            let path = match node["sourceTree"].as_str() {
+                Some("<group>" | "<absolute>") => folder.join(path),
+                Some("SOURCE_ROOT") => root.join(path),
+                // Such as a file that the build makes.
+                _ => continue,
+            };
+            let kind = node["fileType"].as_str().unwrap_or_default();
+            if kind.starts_with("sourcecode.c.") || kind.starts_with("sourcecode.cpp.") {
+                files.push(path);
+                continue;
+            }
+            let children = node["children"].as_array().into_iter().flatten();
+            nodes.extend(children.map(|it| (it, path.clone())));
+        }
+        (root, files)
+    });
+    files.collect()
+}
+
 /// The name of a target of a package that is a program for the computer that builds. A plugin has the
 /// same type and nothing to build.
 fn program_for_this_computer<'a>(objects: &'a Value, guids: &[Value]) -> Option<&'a str> {
@@ -1210,6 +1255,36 @@ fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Setti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_files_with_c_code_have_their_full_paths() {
+        let file = |tree: &str, path: &str, kind: &str| {
+            let kind = format!("sourcecode.{kind}");
+            json!({"type": "file", "path": path, "sourceTree": tree, "fileType": kind})
+        };
+        let group = |path: &str, children: &[Value]| json!({"type": "group", "path": path, "sourceTree": "<group>", "children": children});
+        let code = [
+            file("<group>", "View.m", "c.objc"),
+            file("SOURCE_ROOT", "Top.h", "c.h"),
+            file("BUILT_PRODUCTS_DIR", "Made.h", "c.h"),
+            file("<group>", "View.swift", "swift"),
+            group("", &[file("<group>", "../Core.mm", "cpp.objcpp")]),
+            file("<absolute>", "/kit/Kit.hpp", "cpp.h"),
+        ];
+        let tree = group("", &[group("Views", &code)]);
+        let project = json!({"projectDirectory": "/app", "groupTree": tree});
+        let objects = json!([{"type": "project", "contents": project}]);
+        let [(root, mut files)] = c_files(&objects).try_into().unwrap();
+        files.sort();
+        assert_eq!(root, Path::new("/app"));
+        let expected = [
+            "/app/Top.h",
+            "/app/Views/../Core.mm",
+            "/app/Views/View.m",
+            "/kit/Kit.hpp",
+        ];
+        assert_eq!(files, expected.map(PathBuf::from));
+    }
 
     #[test]
     fn two_builds_do_not_use_one_folder() {

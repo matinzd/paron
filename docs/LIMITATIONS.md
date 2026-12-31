@@ -378,9 +378,13 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **An app for the App Store keeps the `aps-environment` of its entitlements file**, usually
   `development`, with **no message**. Xcode takes `production` from the provisioning profile. For an app
   with push notifications, write `production` in the file before you archive.
-* **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
-  `View.h`, and neither does a search path. The files that a project names are found in any case, and
-  so is the folder that a downloaded Swift package names for a target. Frameworks are too:
+* **On Linux, the case of the letters counts in a search path**, and in code in some places. The files
+  that a project names are found in any case, and so is the folder that a downloaded Swift package
+  names for a target. `#import "view.h"` in C, C++ or Objective-C finds `View.h` next to the file and
+  in the search paths of the targets, with the same warning as on a Mac. It does not find it in the
+  code of a Swift package, in a file that no project names, when the build makes `View.h`, or when
+  the letter is not one of A to Z.
+  Frameworks are found in any case too:
   `#import <openssl/ssl.h>` finds `OpenSSL.framework`. In an XCFramework, the
   framework must have the name of the XCFramework for that. `#include <endian.h>` finds `Endian.h` of
   the SDK, but only a header that is directly in its `usr/include` and has a capital letter in its
