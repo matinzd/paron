@@ -3,8 +3,8 @@
 #
 #   scripts/open-real-app.sh <name> <folder with app.tar>
 #
-# The folder gets a picture of the first screen, `<name>.png`. It is an error when the app stops, or when
-# it shows nothing, and also `starts` when all is well. This runs only on the Macs of GitHub.
+# The folder gets a picture of the first screen, `<name>.png`, and a file `starts`. It is an error when the
+# app stops, or when it shows nothing. This runs only on the Macs of GitHub.
 set -eu
 
 name=$1
@@ -57,9 +57,10 @@ xcrun simctl bootstatus "$device" -b >/dev/null
 open_app "$device" "$app" "$out/$name.png" 30 || {
     echo "error: $name stopped after its start" >&2
     cat "$out/$name.png.txt" >&2
-    # The reason in the report of the crash, after a first line about the report.
+    # The reason in the report of the crash, after a first line about the report, and where it was.
     for report in ~/Library/Logs/DiagnosticReports/*.ips; do
-        [ ! -f "$report" ] || tail -n +2 "$report" | jq -c '[.procName, .exception, .termination, .asi]' >&2
+        [ ! -f "$report" ] || tail -n +2 "$report" | jq -c '[.procName, .exception, .termination, .asi],
+            [.threads[.faultingThread // 0].frames[:15][].symbol]' >&2
     done
     exit 1
 }
