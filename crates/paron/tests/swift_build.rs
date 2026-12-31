@@ -748,7 +748,9 @@ fn two_files_share_a_variable_as_with_xcode() {
         (Some("GCC_NO_COMMON_BLOCKS=NO"), true),
         (Some("GCC_NO_COMMON_BLOCKS=YES"), false),
     ] {
+        // The linker says nothing about a symbol that is not in the app. With this, all are.
         let output = build_command(&project, "HelloCxx", &out.join("made"))
+            .arg("ENABLE_TESTABILITY=YES")
             .args(setting)
             .output()
             .unwrap();
