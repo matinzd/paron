@@ -25,7 +25,8 @@ trap 'rm -rf "$tmp"; [ -z "$cid" ] || docker rm -f "$cid" >/dev/null 2>&1 || tru
 # The index and the new objects are in the temporary folder, so the repository stays as it is.
 path_in_git() { git rev-parse --path-format=absolute --git-path "$1"; }
 mkdir "$tmp/objects"
-cp "$(path_in_git index)" "$tmp/index"
+# With `-p`, because git compares the time of the index with the ones of the files.
+cp -p "$(path_in_git index)" "$tmp/index"
 (
     GIT_ALTERNATE_OBJECT_DIRECTORIES=$(path_in_git objects)
     export GIT_ALTERNATE_OBJECT_DIRECTORIES
