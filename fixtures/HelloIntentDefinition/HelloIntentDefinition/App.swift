@@ -1,35 +1,35 @@
 import Intents
 import SwiftUI
 
-final class OrderHandler: NSObject, OrderDrinkIntentHandling {
-    static let drinks = [Drink(identifier: "tea", display: "Tea"), Drink(identifier: "juice", display: "Juice")]
+final class OrderHandler: NSObject, HIDOrderDrinkIntentHandling {
+    static let drinks = [HIDDrink(identifier: "tea", display: "Tea"), HIDDrink(identifier: "juice", display: "Juice")]
 
-    func provideDrinkOptionsCollection(for intent: OrderDrinkIntent) async throws -> INObjectCollection<Drink> {
+    func provideDrinkOptionsCollection(for intent: HIDOrderDrinkIntent) async throws -> INObjectCollection<HIDDrink> {
         INObjectCollection(items: Self.drinks)
     }
 
-    func resolveDrink(for intent: OrderDrinkIntent) async -> DrinkResolutionResult {
+    func resolveDrink(for intent: HIDOrderDrinkIntent) async -> HIDDrinkResolutionResult {
         intent.drink.map { .success(with: $0) } ?? .disambiguation(with: Self.drinks)
     }
 
-    func resolveSize(for intent: OrderDrinkIntent) async -> SizeResolutionResult {
+    func resolveSize(for intent: HIDOrderDrinkIntent) async -> HIDSizeResolutionResult {
         .success(with: intent.size == .unknown ? .small : intent.size)
     }
 
-    func resolveCount(for intent: OrderDrinkIntent) async -> OrderDrinkCountResolutionResult {
+    func resolveCount(for intent: HIDOrderDrinkIntent) async -> HIDOrderDrinkCountResolutionResult {
         guard let count = intent.count?.intValue else { return .needsValue() }
         return count > 5 ? .unsupported(forReason: .soldOut) : .success(with: count)
     }
 
-    func handle(intent: OrderDrinkIntent) async -> OrderDrinkIntentResponse {
-        guard let drink = intent.drink else { return OrderDrinkIntentResponse(code: .closed, userActivity: nil) }
+    func handle(intent: HIDOrderDrinkIntent) async -> HIDOrderDrinkIntentResponse {
+        guard let drink = intent.drink else { return HIDOrderDrinkIntentResponse(code: .closed, userActivity: nil) }
         return .success(drink: drink, minutes: 3)
     }
 }
 
 /// What the system knows about the intent comes from the compiled definition.
 func report() async -> String {
-    let intent = OrderDrinkIntent()
+    let intent = HIDOrderDrinkIntent()
     intent.drink = OrderHandler.drinks[0]
     intent.drink?.price = 2.5
     intent.size = .large

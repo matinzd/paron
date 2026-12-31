@@ -180,7 +180,7 @@
           "name" : "Release Beta"
         }
       ],
-      "classPrefix" : "",
+      "classPrefix" : "NF",
       "defaultConfigurationName" : "Release",
       "developmentRegion" : "en",
       "groupTree" : {
@@ -755,6 +755,7 @@
           "scriptContents" : "echo a\necho b\n"
         }
       ],
+      "classPrefix" : "NF",
       "dependencies" : [
         {
           "guid" : "5f623379b97fa42defb22d2e2d7ce662fc8995d7d0daac86801b7b3d8f220757",
@@ -865,6 +866,7 @@
       "buildRules" : [
 
       ],
+      "classPrefix" : "NF",
       "dependencies" : [
         {
           "guid" : "5f623379b97fa42defb22d2e2d7ce662cb6173682b0e32fbb74c889aa5e1ae09",
@@ -933,6 +935,7 @@
       "buildRules" : [
 
       ],
+      "classPrefix" : "NF",
       "dependencies" : [
 
       ],

@@ -61,6 +61,7 @@
 		5B0000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				CLASSPREFIX = HID;
 				LastUpgradeCheck = 2720;
 			};
 			buildConfigurationList = 5B0000000000000000000091 /* Build configuration list for PBXProject "HelloIntentDefinition" */;

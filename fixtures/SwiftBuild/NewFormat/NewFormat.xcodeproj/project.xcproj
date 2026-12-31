@@ -1,4 +1,5 @@
 {
+  "class-prefix": "NF",
   "default-configuration": "Release",
   "configurations": [
     { "name": "Debug", "file": "Base.xcconfig" },

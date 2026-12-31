@@ -462,9 +462,17 @@ impl<'a> Writer<'a> {
             "defaultConfigurationName": default,
             "developmentRegion": root.string("developmentRegion").unwrap_or_else(|| "en".into()),
             "knownRegions": root.strings("knownRegions").unwrap_or_default(),
-            "classPrefix": "",
+            "classPrefix": self.class_prefix().unwrap_or_default(),
             "appPreferencesBuildSettings": {},
         }))
+    }
+
+    /// What the names of the classes start with that a build makes of an intent definition.
+    fn class_prefix(&self) -> Option<&str> {
+        let Some(Plist::Dict(attributes)) = self.project().project()?.get("attributes") else {
+            return None;
+        };
+        attributes.get("CLASSPREFIX")?.as_str_value()
     }
 
     /// The files that a phase or a configuration names and no group has.
@@ -819,6 +827,10 @@ impl<'a> Writer<'a> {
             let passes = text(target, "passBuildSettingsInEnvironment") == "1";
             value["passBuildSettingsInEnvironment"] = flag(passes);
             return Ok(value);
+        }
+        // Also when it is empty.
+        if let Some(prefix) = self.class_prefix() {
+            value["classPrefix"] = json!(prefix);
         }
         let folder_types = folder_files.source_types;
         value["buildPhases"] = json!(self.phases(target, folder_files.phases)?);

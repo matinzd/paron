@@ -349,6 +349,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
+				CLASSPREFIX = NF;
 				KnownAssetTags = (
 					later,
 					one,
