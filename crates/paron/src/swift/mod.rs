@@ -107,13 +107,16 @@ pub fn check_version(toolchain: &Toolchain, sdk: &IosSdk) -> Result<(), String> 
 /// cannot build.
 pub fn version_of(swiftc: &[String]) -> Result<String, String> {
     let output = run(swiftc, &["--version"])?;
-    reported_swift_version(&String::from_utf8_lossy(&output.stdout)).ok_or_else(|| {
+    let text = String::from_utf8_lossy(&output.stdout);
+    reported_swift_version(&text).ok_or_else(|| {
+        // `swiftly` writes its errors to the standard output.
         let error = String::from_utf8_lossy(&output.stderr);
-        let error = format!("{}\n{}", output.status, error.trim());
+        let error = format!("{}\n{}\n{}", output.status, text.trim(), error.trim());
+        let lines: Vec<&str> = error.lines().filter(|it| !it.is_empty()).collect();
         format!(
             "`{} --version` names no version of Swift: {}",
             swiftc.join(" "),
-            error.trim()
+            lines.join("\n")
         )
     })
 }
@@ -474,8 +477,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_compiler_has_to_say_a_version_that_reads_the_sdk() {
-        let root = std::env::temp_dir().join("paron_swift_version");
-        let _ = fs::remove_dir_all(&root);
+        let root = std::env::temp_dir().join(format!("paron_swift_{}", std::process::id()));
         let modules = root.join("usr/lib/swift/Swift.swiftmodule");
         fs::create_dir_all(&modules).unwrap();
         let interface =
@@ -502,7 +504,10 @@ mod tests {
                 "echo Swift version 6.3.2",
                 "is Swift 6.3.2, which cannot read",
             ),
-            ("echo hello", "names no version of Swift: exit status: 0"),
+            (
+                "echo hello",
+                "names no version of Swift: exit status: 0\nhello",
+            ),
             (
                 "echo no toolchain >&2; exit 3",
                 "exit status: 3\nno toolchain",

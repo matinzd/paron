@@ -374,7 +374,7 @@ mod tests {
         assert!(swiftc_check(Some(&swiftc), Some(&sdk("6.1"))).ok);
         assert!(swiftc_check(Some(&swiftc), None).ok);
         // As that of `swiftly` without a toolchain.
-        std::fs::write(&swiftc, "#!/bin/sh\necho 'no toolchain' >&2\nexit 1\n").unwrap();
+        std::fs::write(&swiftc, "#!/bin/sh\necho 'no toolchain'\nexit 1\n").unwrap();
         let broken = swiftc_check(Some(&swiftc), None);
         assert!(!broken.ok);
         assert!(broken.detail.contains("no toolchain"), "{}", broken.detail);
