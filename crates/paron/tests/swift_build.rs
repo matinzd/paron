@@ -753,6 +753,31 @@ fn two_files_share_a_variable_as_with_xcode() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+#[test]
+fn an_app_keeps_the_code_that_only_tests_use() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("tests");
+    let project = out.join("HelloCxx");
+    copy_example("HelloCxx", &project);
+    let code = "int only_for_tests(void) { return 1; }\n";
+    std::fs::write(project.join("HelloCxx/one.c"), code).unwrap();
+    for (setting, is_kept) in [("YES", true), ("NO", false)] {
+        let output = build_command(&project, "HelloCxx", &out.join("made"))
+            .arg(format!("ENABLE_TESTABILITY={setting}"))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let products = out.join("made/Build/Products/Debug-iphonesimulator");
+        let program = std::fs::read(products.join("HelloCxx.app/HelloCxx")).unwrap();
+        let name = b"_only_for_tests";
+        let has_it = program.windows(name.len()).any(|it| it == name);
+        assert_eq!(has_it, is_kept, "{setting}");
+    }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A view of Expo is like this. The comments are long, because clang only crashes when it reads
 /// outside of its memory. That depends on the computer: with this length it crashed on Linux.
 #[test]
