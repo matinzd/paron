@@ -13,7 +13,8 @@ is_linux() { [ "$(uname)" = Linux ]; }
 # variables on Linux.
 with_pods() { # <command>...
     if is_linux; then
-        (unset SWIFT_VERSION && PATH=$PATH:$PARON_TOOLS build_alias=aarch64-unknown-linux-gnu "$@")
+        (unset SWIFT_VERSION && PATH=$PATH:$PARON_TOOLS build_alias=aarch64-unknown-linux-gnu \
+            TAR_OPTIONS='--exclude=._*' "$@")
     else
         "$@"
     fi
