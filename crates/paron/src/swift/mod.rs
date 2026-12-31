@@ -25,7 +25,7 @@ use std::sync::Mutex;
 
 use crate::app_intents::SCHEMAS;
 use crate::clang::OPTIONS;
-use crate::ios::{IosSdk, SwiftToolchain};
+use crate::ios::{IosSdk, SwiftToolchain, reported_swift_version};
 
 /// How to start the compilers. The first word is the program, and the others are arguments, as in
 /// `["xcrun", "swiftc"]`.
@@ -85,27 +85,40 @@ const IS_NEEDED: bool = !cfg!(target_os = "macos");
 /// Refuse a Swift compiler that cannot read the modules of the SDK. Without this, the build ends in
 /// many errors about modules.
 pub fn check_version(toolchain: &Toolchain, sdk: &IosSdk) -> Result<(), String> {
-    let Some(swift) = SwiftToolchain::for_sdk(sdk) else {
-        return Err(format!(
-            "the SDK at {} has no Swift modules (usr/lib/swift); use a complete SDK from an Xcode \
-             installation",
-            sdk.root.display()
-        ));
-    };
-    let swiftc = &toolchain.swiftc[0];
-    if swift.version_matches(Path::new(swiftc)) != Some(false) {
+    let swift = SwiftToolchain::for_sdk(sdk)?;
+    let version = version_of(&toolchain.swiftc)?;
+    if swift.is_for(&version) {
         return Ok(());
     }
-    let expected = swift.expected_version.as_deref().unwrap_or("(unknown)");
+    let swiftc = toolchain.swiftc.join(" ");
+    let expected = &swift.expected_version;
     // Only the version has to match. The tag names the toolchain that Apple used.
     let identity = match &swift.expected_tag {
         Some(tag) => format!("built by {tag}"),
         None => "of a matching version".to_string(),
     };
     Err(format!(
-        "{swiftc} cannot read the SDK's Swift {expected} modules ({identity}); install a Swift \
-         toolchain of that version and put its swiftc on PATH"
+        "{swiftc} is Swift {version}, which cannot read the SDK's Swift {expected} modules \
+         ({identity}); install a Swift toolchain of that version and put its swiftc on PATH"
     ))
+}
+
+/// The version that a Swift compiler says it has. One that does not start, or that does not say it,
+/// cannot build.
+pub fn version_of(swiftc: &[String]) -> Result<String, String> {
+    let output = run(swiftc, &["--version"])?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    reported_swift_version(&text).ok_or_else(|| {
+        // `swiftly` writes its errors to the standard output.
+        let error = String::from_utf8_lossy(&output.stderr);
+        let error = format!("{}\n{}\n{}", output.status, text.trim(), error.trim());
+        let lines: Vec<&str> = error.lines().filter(|it| !it.is_empty()).collect();
+        format!(
+            "`{} --version` names no version of Swift: {}",
+            swiftc.join(" "),
+            lines.join("\n")
+        )
+    })
 }
 
 /// The folder of resources for `SWIFT_RESOURCE_DIR`, and the arguments for each Swift file, that
@@ -459,6 +472,58 @@ mod tests {
         };
         assert_ne!(identity.key(), other.key());
         assert_eq!(Identity::parse("{}"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_compiler_has_to_say_a_version_that_reads_the_sdk() {
+        let root = std::env::temp_dir().join(format!("paron_swift_{}", std::process::id()));
+        let modules = root.join("usr/lib/swift/Swift.swiftmodule");
+        fs::create_dir_all(&modules).unwrap();
+        let interface =
+            "// swift-compiler-version: Apple Swift version 6.4.2 (swiftlang-6.4.2.1)\n";
+        fs::write(modules.join("arm64.swiftinterface"), interface).unwrap();
+        let settings = r#"{"DisplayName": "iOS 27.2", "Version": "27.2"}"#;
+        fs::write(root.join("SDKSettings.json"), settings).unwrap();
+        let sdk = IosSdk::open(&root).unwrap();
+        // The shell gets `--version` as the name of the script, which is `$0`.
+        let check = |script: &str| {
+            let swiftc = ["/bin/sh", "-c", script].map(str::to_string).to_vec();
+            let toolchain = Toolchain {
+                swiftc,
+                ..Toolchain::default()
+            };
+            check_version(&toolchain, &sdk)
+        };
+        assert_eq!(
+            check("echo 'Swift version 6.4.4 (swift-6.4.4-RELEASE)'"),
+            Ok(())
+        );
+        for (script, reason) in [
+            (
+                "echo Swift version 6.3.2",
+                "is Swift 6.3.2, which cannot read",
+            ),
+            (
+                "echo hello",
+                "names no version of Swift: exit status: 0\nhello",
+            ),
+            (
+                "echo no toolchain >&2; exit 3",
+                "exit status: 3\nno toolchain",
+            ),
+        ] {
+            let error = check(script).unwrap_err();
+            assert!(error.contains(reason), "{error}");
+        }
+
+        let toolchain = Toolchain {
+            swiftc: vec!["/nowhere/swiftc".to_string()],
+            ..Toolchain::default()
+        };
+        let error = check_version(&toolchain, &sdk).unwrap_err();
+        assert!(error.starts_with("/nowhere/swiftc: "), "{error}");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
