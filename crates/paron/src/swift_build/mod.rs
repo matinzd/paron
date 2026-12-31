@@ -386,10 +386,19 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         Ok((status.success() && log.succeeded, log))
     };
     let (mut succeeded, mut log) = run().map_err(failed)?;
-    if !succeeded && log.crashed {
-        // On Linux this happens sometimes, in the library that waits for the output of the tools.
-        // The next build goes on where this one stopped.
-        eprintln!("paron: warning: Swift Build crashed, so paron starts it once more");
+    // Both happen sometimes on Linux. The next build goes on where this one stopped.
+    let reason = if log.crashed {
+        // In the library that waits for the output of the tools.
+        Some("Swift Build crashed")
+    } else if log.has_busy_script() {
+        // Swift Build wrote the script while it started another program, which had the file open too for
+        // a moment.
+        Some("a script did not start (Text file busy)")
+    } else {
+        None
+    };
+    if !succeeded && let Some(reason) = reason {
+        eprintln!("paron: warning: {reason}, so paron starts Swift Build once more");
         (succeeded, log) = run().map_err(failed)?;
         if log.crashed {
             eprintln!("error: Swift Build crashed again");

@@ -232,7 +232,7 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     assert!(text.contains(&expected), "{text}");
     let errors = String::from_utf8(output.stderr).unwrap();
     // Swift Build sometimes crashes, and the build then starts once more (docs/SWIFT_BUILD.md).
-    let again = "so paron starts it once more\n";
+    let again = "so paron starts Swift Build once more\n";
     let errors = errors.split_once(again).map_or(&*errors, |it| it.1);
     assert_eq!(errors, "** BUILD FAILED **\n\n");
     std::fs::remove_dir_all(&out).unwrap();
@@ -1063,7 +1063,7 @@ exit 1
     let output = build_with(script, &folder).output().unwrap();
     assert_eq!(output.status.code(), Some(65));
     let errors = String::from_utf8(output.stderr).unwrap();
-    assert!(errors.contains("paron starts it once more"), "{errors}");
+    assert!(errors.contains("Swift Build crashed, so paron"), "{errors}");
     assert!(
         errors.contains("error: Swift Build crashed again\n"),
         "{errors}"
@@ -1223,6 +1223,27 @@ fn project_with_scripts(project: &Path, scripts: &[(&str, &str)]) {
     std::fs::create_dir_all(tool.parent().unwrap()).unwrap();
     std::fs::write(&tool, program).unwrap();
     std::fs::set_permissions(&tool, PermissionsExt::from_mode(0o755)).unwrap();
+}
+
+/// Sometimes the file of a script is still open for writing when the script starts.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_script_that_is_busy_starts_once_more() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("busy");
+    let project = out.join("project");
+    // The words of the shell, the first time only.
+    let script = "mkdir \"$SRCROOT/first\" 2>/dev/null || exit 0
+        echo '/bin/sh: 1: /made/Script-1.sh: Text file busy' >&2
+        exit 126";
+    project_with_scripts(&project, &[("Lint", script)]);
+    let output = build(&project, "HelloIOSObjC", &out.join("made"));
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{output:?}");
+    assert!(errors.contains("a script did not start"), "{errors}");
+    std::fs::remove_dir_all(&out).unwrap();
 }
 
 /// Linux cannot run it, and says so in words that do not help.

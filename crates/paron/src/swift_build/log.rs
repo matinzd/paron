@@ -117,6 +117,12 @@ impl Log {
         Ok(())
     }
 
+    /// Whether the system did not start a script because its file was still open for writing.
+    pub fn has_busy_script(&self) -> bool {
+        let mut outputs = self.failed_scripts.iter().map(|it| &it.1);
+        outputs.any(|it| it.trim_end().ends_with(": Text file busy"))
+    }
+
     /// Print the warnings and errors that were not in any output.
     pub fn finish(&mut self, out: &mut impl Write) -> io::Result<()> {
         let before = self.before.take().unwrap_or_default();
