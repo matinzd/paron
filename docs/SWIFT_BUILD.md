@@ -199,10 +199,20 @@ sed -i "s/process.platform !== 'darwin'/false/" expo-modules-autolinking/build/p
   and `paron` has no SDK for one.
 * The second one is the program of Expo's macros. Expo has it for Linux too, but its pods name the
   one for a Mac. Before `expo-modules-macros` 0.21.0 it is only for a Mac, so leave this line out
-  with Expo 57, and with an `expo-modules-core` before 58.0.23. The modules of Expo 57 build without
-  it, but a module that uses these macros stops the build.
+  with Expo 57, and with an `expo-modules-core` before 58.0.23.
 * The third one is for Expo 58, and changes nothing in Expo 57. It looks for the classes of the
   modules. Without it the build stops, with "Scanning for @ExpoModule classes didn't complete".
+
+Expo 57 has the program of its macros only for a Mac, but its sources are there too. An app needs it
+only when one of its modules uses such a macro. Then the build stops with "compiler plugin
+'…/ExpoModulesMacros-tool' could not be loaded: Exec format error". Make the program for Linux in the
+same folder `node_modules`, which takes a few minutes:
+
+```sh
+cd @expo/expo-modules-macros-plugin/apple
+swift build -c release
+cp .build/release/ExpoModulesMacros ExpoModulesMacros-tool
+```
 
 ### Programs for a Mac
 
