@@ -43,6 +43,12 @@ impl Pdf {
         })
     }
 
+    /// The size of its page in points, also when a part of it is cut off.
+    pub fn page_size(&self) -> (f64, f64) {
+        let area = self.document.pages()[0].media_box();
+        (area.width(), area.height())
+    }
+
     pub fn is_turned(&self) -> bool {
         !matches!(self.document.pages()[0].rotation(), Rotation::None)
     }

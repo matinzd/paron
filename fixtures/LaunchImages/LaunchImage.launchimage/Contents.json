@@ -1,0 +1,28 @@
+{
+  "images": [
+    {"idiom": "ipad", "orientation": "portrait", "scale": "1x", "filename": "768x1024.png", "extent": "full-screen", "minimum-system-version": "7.0"},
+    {"idiom": "ipad", "orientation": "portrait", "scale": "2x", "filename": "1536x2048.png", "extent": "full-screen", "minimum-system-version": "7.0"},
+    {"idiom": "ipad", "orientation": "landscape", "scale": "1x", "filename": "1024x768.png", "extent": "full-screen", "minimum-system-version": "7.0"},
+    {"idiom": "ipad", "orientation": "landscape", "scale": "2x", "filename": "2048x1536.png", "extent": "full-screen", "minimum-system-version": "7.0"},
+    {"idiom": "ipad", "orientation": "portrait", "scale": "1x", "filename": "768x1004.png", "extent": "to-status-bar"},
+    {"idiom": "ipad", "orientation": "portrait", "scale": "1x", "filename": "768x1024.png", "extent": "full-screen"},
+    {"idiom": "ipad", "orientation": "portrait", "scale": "2x", "filename": "1536x2048.png", "extent": "full-screen"},
+    {"idiom": "ipad", "orientation": "landscape", "scale": "1x", "filename": "1024x748.png", "extent": "to-status-bar"},
+    {"idiom": "ipad", "orientation": "landscape", "scale": "2x", "filename": "2048x1496.png", "extent": "to-status-bar"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "1x", "filename": "320x480.png", "extent": "full-screen"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "2x", "filename": "640x960.png", "extent": "full-screen"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "2x", "filename": "640x1136.png", "subtype": "retina4", "extent": "full-screen"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "2x", "filename": "640x1136.png", "subtype": "retina4", "extent": "full-screen", "minimum-system-version": "7.0"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "2x", "filename": "640x960.png", "extent": "full-screen", "minimum-system-version": "7.0"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "2x", "filename": "750x1334.png", "subtype": "667h", "extent": "full-screen", "minimum-system-version": "8.0"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "3x", "filename": "1242x2208.png", "subtype": "736h", "extent": "full-screen", "minimum-system-version": "8.0"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "3x", "filename": "1125x2436.png", "subtype": "2436h", "extent": "full-screen", "minimum-system-version": "11.0"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "2x", "filename": "828x1792.png", "subtype": "1792h", "extent": "full-screen", "minimum-system-version": "12.0"},
+    {"idiom": "iphone", "orientation": "portrait", "scale": "3x", "filename": "1242x2688.png", "subtype": "2688h", "extent": "full-screen", "minimum-system-version": "12.0"},
+    {"idiom": "iphone", "orientation": "landscape", "scale": "3x", "filename": "2208x1242.png", "subtype": "736h", "extent": "full-screen", "minimum-system-version": "8.0"},
+    {"idiom": "iphone", "orientation": "landscape", "scale": "3x", "filename": "2436x1125.png", "subtype": "2436h", "extent": "full-screen", "minimum-system-version": "11.0"},
+    {"idiom": "iphone", "orientation": "landscape", "scale": "2x", "filename": "1792x828.png", "subtype": "1792h", "extent": "full-screen", "minimum-system-version": "12.0"},
+    {"idiom": "iphone", "orientation": "landscape", "scale": "3x", "filename": "2688x1242.png", "subtype": "2688h", "extent": "full-screen", "minimum-system-version": "12.0"}
+  ],
+  "info": {"author": "xcode", "version": 1}
+}
