@@ -14,3 +14,4 @@ hermes() {
 folder=ios
 arguments="-workspace jitsi-meet.xcworkspace -scheme JitsiMeet IPHONEOS_DEPLOYMENT_TARGET=15.1"
 configuration=Release
+scenes=no

@@ -59,8 +59,8 @@ open_app "$device" "$app" "$out/$name.png" 30 || {
     cat "$out/$name.png.txt" >&2
     # The reason in the report of the crash, after a first line about the report, and where it was.
     for report in ~/Library/Logs/DiagnosticReports/*.ips; do
-        [ ! -f "$report" ] || tail -n +2 "$report" | jq -c '[.procName, .exception, .termination, .asi],
-            [.threads[.faultingThread // 0].frames[:15][].symbol]' >&2
+        [ ! -f "$report" ] || tail -n +2 "$report" | jq -c --arg app "$(basename "$program")" 'select(.procName == $app) |
+            .exception, .termination, .asi, [.threads[.faultingThread // 0].frames[:15][].symbol]' >&2
     done
     exit 1
 }
