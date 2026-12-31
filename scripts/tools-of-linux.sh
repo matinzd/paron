@@ -12,7 +12,3 @@ llvm=$(brew --prefix)/opt
 # In /usr/bin are the compilers of Xcode. Another Swift can be before them.
 export PATH="$rust:/usr/bin:$PATH:$llvm/llvm/bin:$llvm/llvm@20/bin"
 export PARON_SWIFT_BUILD="${PARON_SWIFT_BUILD:-$PWD/target/lib/paron/swift-build}"
-# Also when the Xcode that is chosen is not the one in /Applications/Xcode.app.
-IPHONEOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-IPHONESIMULATOR_SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-export IPHONEOS_SDK IPHONESIMULATOR_SDK

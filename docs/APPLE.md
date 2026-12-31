@@ -24,9 +24,8 @@ repository, a container image or a download.
 
 ## On a Mac
 
-Paron also runs on macOS, with the SDK of `/Applications/Xcode.app` or `Xcode-beta.app`. The
-commands are the same. For an Xcode with another name or in another place, set `IPHONEOS_SDK`
-and `IPHONESIMULATOR_SDK`.
+Paron also runs on macOS, with the SDK of the Xcode that you chose with `xcode-select` or
+`DEVELOPER_DIR`. The commands are the same.
 
 ## Names
 

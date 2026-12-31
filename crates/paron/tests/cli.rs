@@ -771,6 +771,23 @@ fn a_file_with_an_sdk_is_installed_for_the_user() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// A Mac can have several, and the one that is chosen can have another name than `Xcode.app`.
+#[test]
+fn the_sdk_is_the_one_of_the_chosen_xcode() {
+    let folder = std::env::temp_dir().join(format!("paron_cli_chosen_{}", std::process::id()));
+    let sdk = folder.join("Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk");
+    std::fs::create_dir_all(&sdk).unwrap();
+    let settings = r#"{"DisplayName": "iOS 99.0", "Version": "99.0"}"#;
+    std::fs::write(sdk.join("SDKSettings.json"), settings).unwrap();
+    let mut doctor = Command::new(binary());
+    let doctor = doctor.arg("doctor").env("DEVELOPER_DIR", &folder);
+    let output = doctor.env_remove("IPHONEOS_SDK").output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    let expected = format!("iOS 99.0 ({})", sdk.display());
+    assert!(text.contains(&expected), "{text}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// Without this, a build takes another SDK and does not say so.
 #[test]
 fn an_sdk_that_the_user_names_has_to_be_one() {
