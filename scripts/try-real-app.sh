@@ -12,6 +12,7 @@ set -eu
 name=$1
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
+linux=${3:+$(cd "$3" && pwd)}
 cd "$(dirname "$0")/.."
 name=$name awk -F '\t' '!/^#/ && $1 == ENVIRON["name"] { found = 1 } END { exit !found }' real-apps/expected.tsv || {
     echo "error: real-apps/expected.tsv has no app with the name $name" >&2
@@ -24,8 +25,8 @@ ruby=$(dirname "$(command -v ruby)")
 PATH="$PWD/target/release:$ruby:$PATH"
 export PATH
 
-if [ -n "${3:-}" ]; then
-    scripts/build-real-app-in-linux.sh "$name" "$out" "$3"
+if [ -n "$linux" ]; then
+    scripts/build-real-app-in-linux.sh "$name" "$out" "$linux"
 else
     start=$SECONDS
     error=$(scripts/build-real-app.sh "$name" "$out" </dev/null 2>&1) && result=builds || result=stops
