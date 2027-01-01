@@ -307,8 +307,8 @@ fn only_what_xcode_shows_each_time_can_be_different() {
         "different: 1 pixels, in the rows 0 to 0; 1 pixels change with each start of Xcode's app"
     );
     assert!(compare(&[&[1]], &[&[1, 2]]).starts_with("different: "));
-    assert!(compare_starts(&[], &[screen(&[1])]).is_err());
-    assert!(compare_starts(&[screen(&[1])], &[]).is_err());
+    compare_starts(&[], &[screen(&[1])]).unwrap_err();
+    compare_starts(&[screen(&[1])], &[]).unwrap_err();
 }
 
 #[test]

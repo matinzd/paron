@@ -36,13 +36,12 @@ fn main() -> ExitCode {
         ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
         ["summary"] => overview(report::summary).map(|text| print!("{text}")),
         ["shows", picture] => compare::shows(Path::new(picture)),
-        ["screens", ref pictures @ ..] => pictures
-            .split(|word| *word == "--")
-            .collect::<Vec<_>>()
-            .try_into()
-            .map_err(|_| "usage: inventory screens <pictures of Xcode> -- <of Paron>".to_string())
-            .and_then(|[theirs, ours]: [&[&str]; 2]| compare::screens(theirs, ours))
-            .map(|text| println!("{text}")),
+        ["screens", ref pictures @ ..] => {
+            let mut lists = pictures.split(|word| *word == "--");
+            let (theirs, ours) = (lists.next(), lists.next());
+            compare::screens(theirs.unwrap_or_default(), ours.unwrap_or_default())
+                .map(|text| println!("{text}"))
+        }
         ["compare", "--some", folder, ref names @ ..] => {
             compare::run(Path::new(folder), names, false)
         }
