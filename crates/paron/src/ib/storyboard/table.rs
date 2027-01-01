@@ -309,7 +309,7 @@ pub(super) fn attributes(
     }
     attributes.push(("UIFillerRowHeight", Value::Double(0.0)));
     attributes.push(("UISectionHeaderTopPadding", Value::Double(-1.0)));
-    if is("allowsSelection", "NO") {
+    if !element.flag("allowsSelection", true) {
         attributes.push(("UIAllowsSelection", Value::Flag));
     }
     for (key, name) in [
@@ -323,18 +323,18 @@ pub(super) fn attributes(
             "allowsMultipleSelectionDuringEditing",
         ),
     ] {
-        if is(name, "YES") {
+        if element.flag(name, false) {
             attributes.push((key, Value::Empty));
         }
     }
-    if is("layoutMarginsFollowReadableWidth", "YES") {
+    if element.flag("layoutMarginsFollowReadableWidth", false) {
         attributes.push(("UICellLayoutMarginsFollowReadableWidth", Value::Empty));
     }
     attributes.push((
         "UIInsetsContentViewsToSafeArea",
-        match is("contentViewInsetsToSafeArea", "NO") {
-            true => Value::Flag,
-            false => Value::Empty,
+        match element.flag("contentViewInsetsToSafeArea", true) {
+            true => Value::Empty,
+            false => Value::Flag,
         },
     ));
     for (key, name) in [
@@ -369,7 +369,7 @@ pub(super) fn attributes(
     }
     attributes.extend(inset(element, "separatorInset")?.map(|inset| ("UISeparatorInset", inset)));
     attributes.push(("UISeparatorInsetReference", Value::Small(0)));
-    if is("springLoaded", "YES") {
+    if element.flag("springLoaded", false) {
         attributes.push(("UISpringLoaded", Value::Empty));
     }
     if has_margins(element) {
@@ -675,7 +675,7 @@ pub(super) fn cell_attributes(
 ) -> Result<(), String> {
     let known = [&VIEW_PARTS[..], &["tableViewCellContentView"]].concat();
     refuse_others(element, &known, &[list_content::KEY])?;
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
 
     let selection = match element.attribute("selectionStyle") {
         Some("default") => None,

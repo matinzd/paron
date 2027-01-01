@@ -106,10 +106,6 @@ pub(super) struct Settings<'a, 'g> {
 }
 
 impl Settings<'_, '_> {
-    pub(super) fn is(&self, name: &str, value: &str) -> bool {
-        self.element.attribute(name) == Some(value)
-    }
-
     pub(super) fn push(&mut self, key: &'static str, value: Value) {
         self.attributes.push((key, value));
     }
@@ -123,10 +119,10 @@ impl Settings<'_, '_> {
         choice(self.element, name, choices)
     }
 
-    /// Write `written` if the document has `value` for the setting.
-    pub(super) fn flag(&mut self, (name, value): (&str, &str), key: &'static str, written: bool) {
-        if self.is(name, value) {
-            self.push(key, boolean(written));
+    /// Write the setting if it is not `stock`, the one of a new object.
+    pub(super) fn flag(&mut self, name: &str, key: &'static str, stock: bool) {
+        if self.element.flag(name, stock) != stock {
+            self.push(key, boolean(!stock));
         }
     }
 
@@ -151,10 +147,10 @@ impl Settings<'_, '_> {
 }
 
 fn switch(settings: &mut Settings) -> Result<(), String> {
-    if !settings.is("enabled", "NO") {
+    if settings.element.flag("enabled", true) {
         settings.push("UISwitchEnabled", Value::Empty);
     }
-    settings.flag(("on", "YES"), "UISwitchOn", true);
+    settings.flag("on", "UISwitchOn", false);
     settings.colour("onTintColor", "UISwitchOnTintColor")?;
     // A view in the bar of a controller can have the tint of the storyboard.
     let tint = settings
@@ -186,7 +182,7 @@ fn slider(settings: &mut Settings) -> Result<(), String> {
             settings.push(key, Value::Number(value as f32));
         }
     }
-    settings.flag(("continuous", "NO"), "UIContinuous", false);
+    settings.flag("continuous", "UIContinuous", true);
     settings.image("minimumValueImage", "UIMinimumValueImage")?;
     settings.image("maximumValueImage", "UIMaximumValueImage")?;
     settings.colour("minimumTrackTintColor", "UIMinimumTintColor")?;
@@ -210,9 +206,9 @@ fn stepper(settings: &mut Settings) -> Result<(), String> {
             settings.push(key, Value::Double(value));
         }
     }
-    settings.flag(("continuous", "NO"), "UIContinuous", false);
-    settings.flag(("autorepeat", "NO"), "UIAutorepeat", false);
-    settings.flag(("wraps", "YES"), "UIWraps", true);
+    settings.flag("continuous", "UIContinuous", true);
+    settings.flag("autorepeat", "UIAutorepeat", true);
+    settings.flag("wraps", "UIWraps", false);
     Ok(())
 }
 
@@ -224,11 +220,11 @@ fn page_control(settings: &mut Settings) -> Result<(), String> {
     }
     let current = current.min(pages - 1.0).max(0.0);
     settings.push("UICurrentPage", number(current as i64));
-    settings.flag(("hidesForSinglePage", "YES"), "UIHideForSinglePage", true);
+    settings.flag("hidesForSinglePage", "UIHideForSinglePage", false);
     settings.flag(
-        ("defersCurrentPageDisplay", "YES"),
+        "defersCurrentPageDisplay",
         "UIDefersCurrentPageDisplay",
-        true,
+        false,
     );
     settings.colour(
         "currentPageIndicatorTintColor",
@@ -272,10 +268,10 @@ fn activity_indicator(settings: &mut Settings) -> Result<(), String> {
     };
     settings.push("UIActivityIndicatorViewStyle-Modern", Value::Small(style));
     settings.push("UIActivityIndicatorViewStyle", Value::Small(old_style));
-    if !settings.is("hidesWhenStopped", "YES") {
+    if !settings.element.flag("hidesWhenStopped", false) {
         settings.push("UIHidesWhenStopped", Value::Flag);
     }
-    settings.flag(("animating", "YES"), "UIAnimating", true);
+    settings.flag("animating", "UIAnimating", false);
     if settings.colour("color", "UIColor")? {
         settings.colour("color", "UITintColor")?;
         settings.push("UIDisableUpdateColorOnTraitCollectionChange", Value::Empty);

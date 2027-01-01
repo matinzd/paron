@@ -65,7 +65,7 @@ pub(super) fn text_of(element: &Element, key: &str) -> Result<Option<String>, St
 /// The text of an element. One that starts or ends with a space is in base64, without the
 /// `=` at its end. `ibtool` finds no text in one that has them.
 pub(super) fn decoded(element: &Element) -> Result<String, &'static str> {
-    if element.attribute("base64-UTF8") != Some("YES") {
+    if !element.flag("base64-UTF8", false) {
         return Ok(element.text.clone());
     }
     if element.text.contains('=') {

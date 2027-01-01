@@ -127,7 +127,7 @@ pub(super) fn declared_item(graph: &mut Graph, element: &Element) -> Result<usiz
             .ok_or_else(|| format!("the tab bar item '{name}' is not supported yet"))?;
         attributes.push(("UISystemItem", Value::Small(system as u8)));
     }
-    if element.attribute("enabled") != Some("NO") {
+    if element.flag("enabled", true) {
         attributes.push(("UIEnabled", Value::Empty));
     }
     let tag = number_attribute(element, "tag")?.filter(|tag| *tag != 0.0);
@@ -148,7 +148,7 @@ pub(super) fn declared_item(graph: &mut Graph, element: &Element) -> Result<usiz
     bar_items::small_images(graph, element, &mut attributes)?;
     let offset = bar_items::title_offset(graph, element)?;
     attributes.extend(offset.map(|offset| ("UITitlePositionAdjustment", at(offset))));
-    if element.attribute("springLoaded") == Some("YES") {
+    if element.flag("springLoaded", false) {
         attributes.push(("UISpringLoaded", Value::Empty));
     }
     name_class(graph, element, "UITabBarItem", &mut attributes);

@@ -78,6 +78,11 @@ impl Element {
         self.attributes.get(name).map(|value| value.as_str())
     }
 
+    /// Whether a setting of Interface Builder is on, or `stock` if the element does not have it.
+    pub fn flag(&self, name: &str, stock: bool) -> bool {
+        self.attribute(name).map_or(stock, is_yes)
+    }
+
     /// The first child with this name.
     pub fn child(&self, name: &str) -> Option<&Element> {
         self.children.iter().find(|child| child.name == name)
@@ -87,6 +92,15 @@ impl Element {
     pub fn children_named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Element> {
         self.children.iter().filter(move |child| child.name == name)
     }
+}
+
+/// What `boolValue` of Foundation says. Xcode writes `YES` and `NO`, and Expo `true` and `false`.
+/// Only a rare character before the value, such as a line separator, can give another answer.
+pub fn is_yes(text: &str) -> bool {
+    let text = text.trim_start();
+    let number = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let number = number.trim_start_matches('0');
+    text.starts_with(['Y', 'y', 'T', 't']) || number.starts_with(|it| matches!(it, '1'..='9'))
 }
 
 /// Parse a document and return its root element.
@@ -350,6 +364,22 @@ mod tests {
             "StoryboardSample/Main.storyboard",
         ))
         .expect("read the sample storyboard")
+    }
+
+    #[test]
+    fn a_flag_is_what_ibtool_reads() {
+        for text in ["YES", "true", "1", "yes", "TRUE", "y", "t", "2", " YES"] {
+            assert!(is_yes(text), "{text:?}");
+        }
+        for text in ["+1", "-1", "01", "-01", " +1", "-9"] {
+            assert!(is_yes(text), "{text:?}");
+        }
+        for text in ["NO", "false", "0", "no", "FALSE", "n", "f", "x", "", "on"] {
+            assert!(!is_yes(text), "{text:?}");
+        }
+        for text in ["+YES", "-true", "0true", "00y", "+0", "+ 1", "0 1", "--1"] {
+            assert!(!is_yes(text), "{text:?}");
+        }
     }
 
     #[test]

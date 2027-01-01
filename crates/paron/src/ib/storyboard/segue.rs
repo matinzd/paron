@@ -109,7 +109,7 @@ fn template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
         _ => at(graph.string(&graph.context.destination(segue)?.name)),
     };
     attributes.push(("UIDestinationViewControllerIdentifier", destination));
-    if name("animates") == Some("NO") && kind != "embed" {
+    if !segue.flag("animates", true) && kind != "embed" {
         attributes.push(("UIAnimates", Value::Flag));
     }
     if kind == "embed" {
@@ -254,7 +254,7 @@ fn left_out_of_placeholder(placeholder: &Element) -> Vec<&str> {
 /// The sides at which the arrow of a popover can be, as `UIPopoverArrowDirection`.
 fn arrow_directions(segue: &Element) -> u8 {
     let directions = segue.child("popoverArrowDirection");
-    let is = |name| directions.is_some_and(|it| it.attribute(name) == Some("YES"));
+    let is = |name| directions.is_some_and(|it| it.flag(name, false));
     [("up", 1), ("down", 2), ("left", 4), ("right", 8)]
         .into_iter()
         .filter_map(|(name, bit)| is(name).then_some(bit))

@@ -204,8 +204,7 @@ fn is_size_of(view: &Element, constraint: &Element) -> bool {
 /// The constraints an element holds, without the ones Interface Builder keeps
 /// only for itself and removes at build time.
 pub(super) fn constraints(element: &Element) -> impl Iterator<Item = &Element> {
-    declared_constraints(element)
-        .filter(|constraint| constraint.attribute("placeholder") != Some("YES"))
+    declared_constraints(element).filter(|constraint| !constraint.flag("placeholder", false))
 }
 
 /// Reserve an object for every view, constraint and layout guide in a tree, by id.
@@ -551,17 +550,19 @@ pub(super) fn view_attributes(
         });
     // A search bar goes by what is behind it, whatever the document says.
     let is_opaque = match element.name.as_str() {
-        "navigationBar" | "searchBar" => is("translucent", "NO"),
-        _ if framework::is_sprite_kit(element) => !is("allowsTransparency", "YES"),
-        _ => !is("opaque", "NO") && !is_symbol,
+        "navigationBar" | "searchBar" => !element.flag("translucent", true),
+        _ if framework::is_sprite_kit(element) => !element.flag("allowsTransparency", false),
+        _ => element.flag("opaque", true) && !is_symbol,
     };
     if is_opaque {
         attributes.push(("UIOpaque", Value::Empty));
     }
     let is_hidden = match element.name.as_str() {
         // This one shows or hides itself when it stops, whatever the document says.
-        "activityIndicatorView" if !is("animating", "YES") => is("hidesWhenStopped", "YES"),
-        _ => is("hidden", "YES"),
+        "activityIndicatorView" if !element.flag("animating", false) => {
+            element.flag("hidesWhenStopped", false)
+        }
+        _ => element.flag("hidden", false),
     };
     if is_hidden {
         attributes.push(("UIHidden", Value::Empty));
@@ -569,13 +570,13 @@ pub(super) fn view_attributes(
     if let Some(tag) = number_attribute(element, "tag")?.filter(|tag| *tag != 0.0) {
         attributes.push(("UITag", number(tag as i64)));
     }
-    if is("userInteractionEnabled", "NO") {
+    if !element.flag("userInteractionEnabled", true) {
         attributes.push(("UIUserInteractionDisabled", Value::Empty));
     }
-    if is("multipleTouchEnabled", "YES") {
+    if element.flag("multipleTouchEnabled", false) {
         attributes.push(("UIMultipleTouchEnabled", Value::Empty));
     }
-    if !is("autoresizesSubviews", "NO") {
+    if element.flag("autoresizesSubviews", true) {
         attributes.push(("UIAutoresizeSubviews", Value::Empty));
     }
     // Auto Layout: whether the frame still counts. A view that constraints place has the
@@ -583,7 +584,7 @@ pub(super) fn view_attributes(
     // gives it, unless a constraint says how large it is. Nothing else in the nib places
     // the view of a xib.
     let is_root = scope.is_root(element);
-    let is_placed = is("translatesAutoresizingMaskIntoConstraints", "NO")
+    let is_placed = !element.flag("translatesAutoresizingMaskIntoConstraints", true)
         && (scope.constrained.contains(id)
             || (is_root && scope.scene.is_none() && !scope.is_in_bar));
     let is_without_frame = if is_root && scope.scene.is_some() {
@@ -613,7 +614,7 @@ pub(super) fn view_attributes(
         attributes.push(("UIShouldNotAdaptToMaterials", Value::Empty));
     }
     // A segmented control shows that it is off by its alpha.
-    let is_dimmed = element.name == "segmentedControl" && is("enabled", "NO");
+    let is_dimmed = element.name == "segmentedControl" && !element.flag("enabled", true);
     let alpha = number_attribute(element, "alpha")?;
     if let Some(alpha) = is_dimmed.then_some(0.5).or(alpha) {
         attributes.push(("UIAlpha", Value::Number(alpha as f32)));
@@ -628,7 +629,7 @@ pub(super) fn view_attributes(
             attributes.push(("UIContentStretch", rect(x, y, width, height)));
         }
     }
-    if is("clearsContextBeforeDrawing", "NO") {
+    if !element.flag("clearsContextBeforeDrawing", true) {
         attributes.push(("UIClearsContextBeforeDrawing", Value::Flag));
     }
     let content_mode = element.attribute("contentMode").and_then(content_mode);
@@ -636,8 +637,8 @@ pub(super) fn view_attributes(
         attributes.push(("UIContentMode", Value::Small(content_mode)));
     }
     // A text view that does not scroll shows all of its text.
-    let is_unclipped = element.name == "textView" && is("scrollEnabled", "NO");
-    if is("clipsSubviews", "YES") && !is_unclipped {
+    let is_unclipped = element.name == "textView" && !element.flag("scrollEnabled", true);
+    if element.flag("clipsSubviews", false) && !is_unclipped {
         attributes.push(("UIClipsToBounds", Value::Empty));
     }
     let tint_key = match element.name.as_str() {
@@ -911,7 +912,7 @@ pub(super) fn autoresizing(element: &Element) -> u8 {
         ("flexibleMaxY", 32),
     ]
     .into_iter()
-    .filter(|(name, _)| mask.attribute(name) == Some("YES"))
+    .filter(|(name, _)| mask.flag(name, false))
     .map(|(_, bit)| bit)
     .sum();
     match (element.name.as_str(), mask) {

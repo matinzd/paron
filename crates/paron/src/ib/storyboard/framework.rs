@@ -63,7 +63,7 @@ pub(super) fn attributes(
 /// A `UIWebView`, which iOS 12 replaced. A new one finds phone numbers.
 fn old_web_view(element: &Element) -> Attributes {
     let mut attributes = vec![("UIDelegate", Value::Nil)];
-    if element.attribute("scalesPageToFit") == Some("YES") {
+    if element.flag("scalesPageToFit", false) {
         attributes.push(("UIScalesPageToFit", Value::Empty));
     }
     let detectors = input::detectors(element).unwrap_or(1);
@@ -75,10 +75,7 @@ fn old_web_view(element: &Element) -> Attributes {
 
 /// A setting that is on or off, and what it is in a new view.
 fn flag(element: &Element, name: &str, stock: bool) -> Value {
-    boolean(match element.attribute(name) {
-        Some(value) => value == "YES",
-        None => stock,
-    })
+    boolean(element.flag(name, stock))
 }
 
 /// A setting with a name for each value, and the first if the document does not have it.
@@ -143,7 +140,7 @@ fn web_configuration(graph: &mut Graph, element: &Element) -> Result<usize, Stri
         "the configuration of a <wkWebView> has no preferences, and `ibtool` does not compile \
          it without them",
     )?;
-    let is = |set: &Element, name: &str| set.attribute(name) == Some("YES");
+    let is = |set: &Element, name: &str| set.flag(name, false);
     let detectors = element.child("dataDetectorTypes").map_or(0x7f, |types| {
         let bits = DETECTORS.iter().enumerate();
         let bits = bits.filter(|(_, name)| is(types, name) || is(types, "all"));
@@ -270,12 +267,12 @@ impl Map {
                 kind,
                 is_realistic: [3, 4].contains(&kind),
                 is_muted: kind == 5,
-                shows_traffic: view.attribute("showsTraffic") == Some("YES"),
+                shows_traffic: view.flag("showsTraffic", false),
             });
         };
         refuse_others(map, &[], &[])?;
         let is_realistic = choice(map, "elevationStyle", &["flat", "realistic"])?.is_some();
-        let shows_traffic = map.attribute("showsTraffic") == Some("YES");
+        let shows_traffic = map.flag("showsTraffic", false);
         let (class, kind, is_muted) = match map.name.as_str() {
             "standardMapConfiguration" => {
                 let is_muted = choice(map, "emphasisStyle", &["default", "muted"])?.is_some();
@@ -530,35 +527,45 @@ fn sprite_kit_view(graph: &mut Graph, element: &Element) -> Result<Attributes, S
 
 /// Name the settings under `element` that `ibtool` leaves out.
 pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     // Each with the value that is the same as none.
-    let lost: &[(&str, &str)] = match element.name.as_str() {
+    let flags: &[(&str, bool)] = match element.name.as_str() {
         "mtkView" => &[
-            ("drawableAttachmentIndex", "0"),
-            ("framebufferOnly", "YES"),
-            ("presentsWithTransaction", "NO"),
+            ("framebufferOnly", true),
+            ("presentsWithTransaction", false),
         ],
-        "mapView" => &[("showsBuildings", "YES")],
+        "mapView" => &[("showsBuildings", true)],
         "webView" => &[
-            ("allowsInlineMediaPlayback", "NO"),
+            ("allowsInlineMediaPlayback", false),
+            ("keyboardDisplayRequiresUserAction", true),
+            ("mediaPlaybackAllowsAirPlay", true),
+            ("mediaPlaybackRequiresUserAction", true),
+            ("suppressesIncrementalRendering", false),
+        ],
+        "wkWebViewConfiguration" => &[("supportIncrementalRendering", true)],
+        "imageryMapConfiguration" => &[("showsTraffic", false)],
+        _ => &[],
+    };
+    let others: &[(&str, &str)] = match element.name.as_str() {
+        "mtkView" => &[("drawableAttachmentIndex", "0")],
+        "webView" => &[
             ("gapBetweenPages", "0.0"),
-            ("keyboardDisplayRequiresUserAction", "YES"),
-            ("mediaPlaybackAllowsAirPlay", "YES"),
-            ("mediaPlaybackRequiresUserAction", "YES"),
             ("pageLength", "0.0"),
             ("paginationBreakingMode", "page"),
             ("paginationMode", "unpaginated"),
-            ("suppressesIncrementalRendering", "NO"),
         ],
-        "wkWebViewConfiguration" => &[("supportIncrementalRendering", "YES")],
-        "imageryMapConfiguration" => &[("showsTraffic", "NO")],
         _ => &[],
     };
-    let lost = lost.iter().filter(|(name, stock)| {
+    let flags = flags
+        .iter()
+        .filter(|(name, stock)| element.flag(name, *stock) != *stock);
+    let others = others.iter().filter(|(name, stock)| {
         let value = element.attribute(name);
         value.is_some_and(|value| value != *stock)
     });
-    let lost: Vec<&str> = lost.map(|(name, _)| *name).collect();
+    let mut lost: Vec<&str> = flags.map(|(name, _)| *name).collect();
+    lost.extend(others.map(|(name, _)| *name));
+    lost.sort_unstable();
     if !lost.is_empty() {
         let id = element.attribute("id").map(|id| format!(" {id}"));
         warnings.push(format!(

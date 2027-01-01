@@ -1,9 +1,10 @@
 //! Where the user types: text views and search bars, and the keyboard they get.
 
 use super::{
-    Attributes, ColourName, Graph, Scope, VIEW_PARTS, at, boolean, choice, colour_attributes,
-    colour_of, decoded, font_object, image_of, inlined, keyed, label_colour, named_colour,
-    number_attribute, read_colour, refuse_others, scroll, text, text_alignment, text_of, tint,
+    Attributes, ColourName, Graph, Scope, VIEW_PARTS, at, bar_items, boolean, choice,
+    colour_attributes, colour_of, decoded, font_object, image_of, inlined, keyed, label_colour,
+    named_colour, number_attribute, read_colour, refuse_others, scroll, text, text_alignment,
+    text_of, tint,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Colour};
@@ -71,7 +72,7 @@ pub(super) fn traits(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let traits = element.child("textInputTraits");
-    let is_yes = |name| traits.is_some_and(|traits| traits.attribute(name) == Some("YES"));
+    let is_yes = |name| traits.is_some_and(|traits| traits.flag(name, false));
     let value = |name, choices| match traits {
         Some(traits) => choice(traits, name, choices),
         None => Ok(None),
@@ -141,9 +142,7 @@ const DETECTORS: [(&str, u8); 7] = [
 /// What a view finds in its text to tap on, if the document says it.
 pub(super) fn detectors(element: &Element) -> Option<u8> {
     let types = keyed(element, "dataDetectorType", "dataDetectorTypes")?;
-    let found = DETECTORS
-        .iter()
-        .filter(|(name, _)| types.attribute(name) == Some("YES"));
+    let found = DETECTORS.iter().filter(|(name, _)| types.flag(name, false));
     Some(found.map(|(_, bit)| bit).sum())
 }
 
@@ -157,7 +156,6 @@ pub(super) fn text_view(
     let known = ["fontDescription", "textInputTraits", "dataDetectorType"];
     refuse_others(element, &[&VIEW_PARTS[..], &known].concat(), &["text"])?;
     scroll::attributes(graph, element, attributes)?;
-    let is = |name: &str, value: &str| element.attribute(name) == Some(value);
 
     // One that takes attributed text has no other text, font or colour.
     let source = graph.context.text_source();
@@ -203,24 +201,24 @@ pub(super) fn text_view(
             "UIAdjustsFontForContentSizeCategory",
         ),
     ] {
-        if is(name, "YES") {
+        if element.flag(name, false) {
             attributes.push((key, Value::Empty));
         }
     }
     attributes.extend(font.map(|font| ("UIFont", at(font))));
     attributes.extend(colour.map(|colour| ("UITextColor", at(colour))));
     attributes.push(("UITextAlignment", Value::Small(alignment)));
-    if is("editable", "NO") {
+    if !element.flag("editable", true) {
         attributes.push(("UIEditable", Value::Flag));
     }
     let detectors = detectors(element).unwrap_or(0);
     if detectors != 0 {
         attributes.push(("UIDataDetectorTypes", Value::Small(detectors)));
     }
-    if is("selectable", "NO") {
+    if !element.flag("selectable", true) {
         attributes.push(("UISelectable", Value::Flag));
     }
-    if is("findInteractionEnabled", "YES") {
+    if element.flag("findInteractionEnabled", false) {
         attributes.push(("UIFindInteractionEnabled", Value::Empty));
     }
     traits(graph, element, attributes)?;
@@ -234,7 +232,7 @@ pub(super) fn text_view(
     let highlight = highlight(graph, scope, element)?;
     attributes.push(("UITextHighlightAttributes", at(highlight)));
     let input = element.child("textInputTraits");
-    if input.is_some_and(|input| input.attribute("secureTextEntry") == Some("YES")) {
+    if input.is_some_and(|input| input.flag("secureTextEntry", false)) {
         attributes.push(("UITextMathExpressionCompletionType", Value::Small(1)));
         attributes.push(("UITextAllowsTextAnimationsType", Value::Small(1)));
     }
@@ -322,7 +320,6 @@ pub(super) fn search_bar(
         "searchFieldBackgroundPositionAdjustment",
     ];
     refuse_others(element, &[&VIEW_PARTS[..], &known].concat(), &keys)?;
-    let is = |name: &str, value: &str| element.attribute(name) == Some(value);
 
     let styles = ["default", "black|blackOpaque", "blackTranslucent"];
     let style = choice(element, "barStyle", &styles)?;
@@ -333,12 +330,11 @@ pub(super) fn search_bar(
         ("showsScopeBar", "UIShowsScopeBar"),
         ("showsSearchResultsButton", "UIShowSearchResultsButton"),
     ] {
-        if is(name, "YES") {
+        if element.flag(name, false) {
             attributes.push((key, Value::Empty));
         }
     }
-    let translucence = if is("translucent", "NO") { 2 } else { 1 };
-    attributes.push(("UISearchBarTranslucence", Value::Small(translucence)));
+    attributes.push(("UISearchBarTranslucence", bar_items::translucence(element)));
 
     if let Some(titles) = element.child("scopeButtonTitles") {
         let titles: Vec<usize> = titles
@@ -406,7 +402,7 @@ pub(super) fn search_bar(
         &["default", "prominent", "minimal"],
     )?;
     attributes.extend(style.map(|style| ("UISearchBarStyle", style)));
-    if is("enabled", "NO") {
+    if !element.flag("enabled", true) {
         attributes.push(("UISearchBarDisabled", Value::Empty));
     }
     Ok(())

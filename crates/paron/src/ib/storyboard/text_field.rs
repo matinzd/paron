@@ -13,7 +13,7 @@ pub(super) fn text_field_attributes(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     control_attributes(graph, element, attributes)?;
     // The text of such a field has the font and the colour, and the field itself has none.
     let source = graph.context.text_source();
@@ -73,7 +73,7 @@ pub(super) fn text_field_attributes(
     if is("clearsOnBeginEditing") {
         attributes.push(("UIClearsOnBeginEditing", Value::Empty));
     }
-    if element.attribute("adjustsFontSizeToFit") != Some("NO") {
+    if element.flag("adjustsFontSizeToFit", true) {
         attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
     }
     if is("allowsEditingTextAttributes") {

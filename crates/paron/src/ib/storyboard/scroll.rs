@@ -25,45 +25,43 @@ pub(super) fn attributes(
     let style = choice(element, "indicatorStyle", &["default", "black", "white"])?;
     attributes.extend(style.map(|style| ("UIIndicatorStyle", style)));
     // `ibtool` leaves this out for a table.
-    let hides_vertical = if element.name == "tableView" {
-        ""
-    } else {
-        "NO"
-    };
-    for (name, value, key, written) in [
-        ("bounces", "NO", "UIBounceEnabled", Value::Flag),
+    let hides_vertical =
+        !element.flag("showsVerticalScrollIndicator", true) && element.name != "tableView";
+    let is_off = |name: &str| !element.flag(name, true);
+    for (is_written, key, written) in [
+        (is_off("bounces"), "UIBounceEnabled", Value::Flag),
         (
-            "showsHorizontalScrollIndicator",
-            "NO",
+            is_off("showsHorizontalScrollIndicator"),
             "UIShowsHorizontalScrollIndicator",
             Value::Flag,
         ),
         (
-            "showsVerticalScrollIndicator",
             hides_vertical,
             "UIShowsVerticalScrollIndicator",
             Value::Flag,
         ),
-        ("scrollEnabled", "NO", "UIScrollDisabled", Value::Empty),
+        (is_off("scrollEnabled"), "UIScrollDisabled", Value::Empty),
         (
-            "delaysContentTouches",
-            "NO",
+            is_off("delaysContentTouches"),
             "UIDelaysContentTouches",
             Value::Flag,
         ),
         (
-            "canCancelContentTouches",
-            "NO",
+            is_off("canCancelContentTouches"),
             "UICanCancelContentTouches",
             Value::Flag,
         ),
-        ("pagingEnabled", "YES", "UIPagingEnabled", Value::Empty),
+        (
+            element.flag("pagingEnabled", false),
+            "UIPagingEnabled",
+            Value::Empty,
+        ),
     ] {
-        if element.attribute(name) == Some(value) {
+        if is_written {
             attributes.push((key, written));
         }
     }
-    if element.attribute("bouncesZoom") != Some("NO") {
+    if element.flag("bouncesZoom", true) {
         attributes.push(("UIBouncesZoom", Value::Empty));
     }
     for (name, key) in [
@@ -71,7 +69,7 @@ pub(super) fn attributes(
         ("alwaysBounceHorizontal", "UIAlwaysBounceHorizontal"),
         ("directionalLockEnabled", "UIDirectionalLockEnabled"),
     ] {
-        if element.attribute(name) == Some("YES") {
+        if element.flag(name, false) {
             attributes.push((key, Value::Empty));
         }
     }

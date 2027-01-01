@@ -172,9 +172,9 @@ pub(super) fn attributes(
     }
     attributes.push((
         "UICollectionViewPrefetchingEnabled",
-        super::boolean(element.attribute("prefetchingEnabled") != Some("NO")),
+        super::boolean(element.flag("prefetchingEnabled", true)),
     ));
-    if element.attribute("springLoaded") == Some("YES") {
+    if element.flag("springLoaded", false) {
         attributes.push(("UISpringLoaded", Value::Empty));
     }
     Ok(())
@@ -230,7 +230,7 @@ fn layout_attributes(layout: &Element) -> Result<Attributes, String> {
 /// The size that a flow layout estimates for its cells, which the loader sets last, like a
 /// runtime attribute.
 fn estimated_size(graph: &mut Graph, layout: &Element, object: usize) -> Result<(), String> {
-    let (width, height) = if layout.attribute("automaticEstimatedItemSize") == Some("YES") {
+    let (width, height) = if layout.flag("automaticEstimatedItemSize", false) {
         // `UICollectionViewFlowLayout.automaticSize`
         (f64::MAX, f64::MAX)
     } else {

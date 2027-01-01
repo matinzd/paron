@@ -182,7 +182,7 @@ pub(super) fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
     let named: BTreeSet<_> = named
         .filter_map(|colour| colour.attribute("name"))
         .collect();
-    let is_matched = document.attribute("colorMatched") == Some("YES");
+    let is_matched = document.flag("colorMatched", false);
     let storyboard = document.child("scenes").map(|_| document);
     for element in std::iter::once(document).chain(menu::descendants(document)) {
         let id = element.attribute("id").unwrap_or("the document");

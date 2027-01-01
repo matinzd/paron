@@ -703,7 +703,7 @@ fn value(
     element: &Element,
     path: &str,
 ) -> Result<Value, String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     // An attributed text has its own font and colour, but only for any size class.
     let is_own = element.name == view.name || element.is_for(TAKEN);
     let is_attributed = is_own && text::has_attributed(view, graph.context.text_source());
@@ -720,7 +720,7 @@ fn value(
             None => Some(integer(graph, Value::Small(0))),
         },
         "insetsLayoutMarginsFromSafeArea" => {
-            let is_inset = element.attribute(path) != Some("NO");
+            let is_inset = element.flag(path, true);
             Some(integer(graph, Value::Small(is_inset.into())))
         }
         "hidden"
@@ -850,8 +850,8 @@ pub(super) fn with_constant(screen: SizeClasses, element: &Element) -> Result<&E
 }
 
 fn constant(element: &Element) -> Result<(bool, f64), String> {
-    let is_standard = element.attribute("symbolic") == Some("YES")
-        || element.attribute("symbolType") == Some("standard");
+    let is_standard =
+        element.flag("symbolic", false) || element.attribute("symbolType") == Some("standard");
     let constant = number_attribute(element, "constant")?.unwrap_or(0.0);
     Ok((is_standard, constant))
 }

@@ -16,12 +16,12 @@ pub(super) fn control_attributes(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    for (name, value, key) in [
-        ("highlighted", "YES", "UIHighlighted"),
-        ("selected", "YES", "UISelected"),
-        ("enabled", "NO", "UIDisabled"),
+    for (is_written, key) in [
+        (element.flag("highlighted", false), "UIHighlighted"),
+        (element.flag("selected", false), "UISelected"),
+        (!element.flag("enabled", true), "UIDisabled"),
     ] {
-        if element.attribute(name) == Some(value) {
+        if is_written {
             attributes.push((key, Value::Empty));
         }
     }
@@ -42,7 +42,7 @@ pub(super) fn control_attributes(
     // In the middle, the date goes to the right.
     let horizontal = horizontal.or(picker::is_compact(element).then_some(Value::Small(5)));
     attributes.extend(horizontal.map(|alignment| ("UIContentHorizontalAlignment", alignment)));
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     let has_pointer = match element.name.as_str() {
         "button" => is("pointerInteraction"),
         name => name == "segmentedControl",
@@ -64,7 +64,7 @@ pub(super) fn button_attributes(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     control_attributes(graph, element, attributes)?;
 
     let kind = match element.attribute("buttonType") {
@@ -110,10 +110,10 @@ pub(super) fn button_attributes(
     if is("showsTouchWhenHighlighted") {
         attributes.push(("UIShowsTouchWhenHighlighted", Value::Empty));
     }
-    if element.attribute("adjustsImageWhenHighlighted") != Some("NO") {
+    if element.flag("adjustsImageWhenHighlighted", true) {
         attributes.push(("UIAdjustsImageWhenHighlighted", Value::Empty));
     }
-    if element.attribute("adjustsImageWhenDisabled") != Some("NO") {
+    if element.flag("adjustsImageWhenDisabled", true) {
         attributes.push(("UIAdjustsImageWhenDisabled", Value::Empty));
     }
     if kind != 0 {
@@ -291,7 +291,7 @@ fn button_configuration(
         ("UIButtonConfigurationSymbolContentTransition", Value::Nil),
         (
             "UIButtonConfigurationShowsActivityIndicator",
-            truth(element.attribute("showsActivityIndicator") == Some("YES")),
+            truth(element.flag("showsActivityIndicator", false)),
         ),
         ("UIButtonConfigurationTitle", at(title)),
         ("UIButtonConfigurationSubtitle", at(subtitle)),

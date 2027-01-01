@@ -16,10 +16,10 @@ pub(super) fn image_view_attributes(
     attributes.extend(image.map(|image| ("UIImage", at(image))));
     let highlighted = image_of(graph, element, "highlightedImage")?;
     attributes.extend(highlighted.map(|image| ("UIHighlightedImage", at(image))));
-    if element.attribute("highlighted") == Some("YES") {
+    if element.flag("highlighted", false) {
         attributes.push(("UIHighlighted", Value::Double(1.0)));
     }
-    if element.attribute("adjustsImageSizeForAccessibilityContentSizeCategory") == Some("YES") {
+    if element.flag("adjustsImageSizeForAccessibilityContentSizeCategory", false) {
         attributes.push((
             "UIAdjustsImageSizeForAccessibilityContentSizeCategory",
             Value::Empty,
@@ -27,7 +27,7 @@ pub(super) fn image_view_attributes(
     }
     let symbol = symbol_configuration(graph, element, "preferredSymbolConfiguration")?;
     attributes.extend(symbol.map(|symbol| ("UIPreferredSymbolConfiguration", at(symbol))));
-    if element.attribute("adjustsImageWhenAncestorFocused") == Some("YES") {
+    if element.flag("adjustsImageWhenAncestorFocused", false) {
         attributes.push(("UIAdjustsImageWhenAncestorFocused", Value::Empty));
     }
     Ok(())
