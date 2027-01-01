@@ -22,7 +22,7 @@ Many more apps build on Linux. As a test, 40 open source apps were built there o
 **Use more kinds of files**
 
 - Intent definitions (`.intentdefinition`) from before App Intents, with classes in Swift ([#357](https://github.com/matinzd/paron/pull/357)).
-- Mapping models of Core Data ([#399](https://github.com/matinzd/paron/pull/399)).
+- Most mapping models of Core Data ([#399](https://github.com/matinzd/paron/pull/399)). One with a condition in an expression, for example, still stops the build, which names the part.
 - Sticker packs for Messages ([#358](https://github.com/matinzd/paron/pull/358)). Prepare your iOS SDK again for these, because Paron takes one more file from your Xcode.
 - Icons that an app can change to ([#368](https://github.com/matinzd/paron/pull/368)), images for right-to-left languages ([#390](https://github.com/matinzd/paron/pull/390)) and launch images ([#459](https://github.com/matinzd/paron/pull/459)).
 - Plurals by name in string catalogues, such as `%#@files@` ([#361](https://github.com/matinzd/paron/pull/361)).
@@ -66,7 +66,7 @@ On a Mac, Paron calls the `xcodebuild` of Xcode, so these limits are the ones of
 
 - Some rare parts of storyboards and xibs, for example the `ARView` of RealityKit, or a collection view controller in a xib.
 - Metal shaders and Core ML models.
-- Core Data models with fetch request templates or derived attributes.
+- Core Data models with fetch request templates or derived attributes, and mapping models with some expressions.
 - The layers of an Icon Composer file: the app gets a flat icon.
 - A few rare kinds of App Intents. A warning names each one that is left out.
 - Some macros of Apple, such as `@Generable` of FoundationModels and the ones of TipKit.
