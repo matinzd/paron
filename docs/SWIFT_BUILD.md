@@ -527,9 +527,9 @@ seven stopped there:
   in upper case.
 * **Standard Notes** does not build with Xcode 27.2 either.
 
-Now they are built every Sunday, but [on a Mac](#all-apps-on-the-macs-of-github), and only five small
-ones [on Linux too](#small-apps-on-linux): Actual Budget, Clendar, Phonetic, Seafile and a new app of
-React Native. A new fault that only Linux has can stay unseen in the others.
+Now they are built every Sunday, but [on a Mac](#all-apps-on-the-macs-of-github), and only four small
+ones [on Linux too](#small-apps-on-linux): Actual Budget, Clendar, Phonetic and Seafile. A new fault that
+only Linux has can stay unseen in the others.
 
 ## What it costs
 
@@ -735,7 +735,9 @@ machines of GitHub cannot build an app. A Mac of GitHub can run Linux, and the S
 
 These Macs cannot start a virtual machine with the help of the processor, so QEMU imitates one. Phonetic
 takes 41 minutes there, and less than one on the same Mac without Linux. Actual Budget takes almost two
-hours. So only the five small apps are built like this every Sunday, after the others.
+hours. So only the four small apps are built like this every Sunday, after the others. None of them uses
+React Native: a new app of it did not finish there in three hours, and its compiler for JavaScript, Hermes,
+has only a program for x86 on Linux, while this Linux is for arm64.
 
 ```sh
 gh workflow run real-apps.yml -f apps=Phonetic -f linux=Phonetic   # on the Mac, and in Linux

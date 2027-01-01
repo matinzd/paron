@@ -50,7 +50,7 @@ jobs:
         env:
           APPS: ${{ inputs.apps }}
           # Small ones, because Linux is slow there: scripts/build-real-app-in-linux.sh says why.
-          IN_LINUX: ${{ github.event_name == 'schedule' && 'ActualBudget Clendar Fresh Phonetic Seafile' || inputs.linux }}
+          IN_LINUX: ${{ github.event_name == 'schedule' && 'ActualBudget Clendar Phonetic Seafile' || inputs.linux }}
         run: |
           all=$(grep -v '^#' real-apps/expected.tsv | cut -f1)
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then

@@ -40,7 +40,8 @@ cd /in
 paron sdk install sdk.tar.gz
 mkdir /out
 start=\$(date +%s)
-error=\$(paron/scripts/build-real-app.sh $name /out </dev/null 2>&1) && result=builds || result=stops
+# An app that hangs leaves its logs too.
+error=\$(timeout -k 60 3h paron/scripts/build-real-app.sh $name /out </dev/null 2>&1) && result=builds || result=stops
 printf '%s\t%s\t%s\t%s\n' $name \$result \$((\$(date +%s) - start)) \
     "\$(echo "\$error" | tail -n 1 | tr '\t' ' ' | cut -c1-300)" >/out/result.tsv
 tar -cf /dev/vdc -C /out .
