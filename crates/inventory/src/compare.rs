@@ -569,22 +569,26 @@ pub fn screens(theirs: &[&str], ours: &[&str]) -> Result<String, String> {
             .map(|file| png::decode(&read(Path::new(file))?))
             .collect()
     };
-    compare_starts(&pictures(theirs)?, &pictures(ours)?)
+    Ok(compare_starts(pictures(theirs)?, pictures(ours)?))
 }
 
 /// A part of the screen that is not the same each time that the app of Xcode starts, such as an
 /// animation or the time, says nothing about `paron`. It is counted by itself, for a person to look at.
-fn compare_starts(theirs: &[Png], ours: &[Png]) -> Result<String, String> {
+/// An empty picture says nothing either: the app was not ready.
+fn compare_starts(mut theirs: Vec<Png>, mut ours: Vec<Png>) -> String {
+    theirs.retain(|it| !is_empty(it));
+    ours.retain(|it| !is_empty(it));
     let (Some(first), false) = (theirs.first(), ours.is_empty()) else {
-        return Err("there is no picture to compare".to_string());
+        let tool = if theirs.is_empty() { "Xcode" } else { "Paron" };
+        return format!("not compared: the app of {tool} shows nothing");
     };
     let is_other_size = |it: &Png| (it.width, it.height) != (first.width, first.height);
-    if theirs.iter().chain(ours).any(is_other_size) {
-        return Ok("different: the screens have another size".to_string());
+    if theirs.iter().chain(&ours).any(is_other_size) {
+        return "different: the screens have another size".to_string();
     }
     let is_pair = |one| ours.iter().any(|two| compare_screens(one, two).is_none());
     if theirs.iter().any(is_pair) {
-        return Ok("same".to_string());
+        return "same".to_string();
     }
     let (mut different, mut changing) = (0, 0);
     let mut rows = None;
@@ -608,12 +612,12 @@ fn compare_starts(theirs: &[Png], ours: &[Png]) -> Result<String, String> {
         }
     }
     let changes = format!("{changing} pixels change with each start of Xcode's app");
-    Ok(match rows {
+    match rows {
         Some((top, bottom)) => {
             format!("different: {different} pixels, in the rows {top} to {bottom}; {changes}")
         }
         None => format!("same, but {changes}"),
-    })
+    }
 }
 
 #[cfg(test)]
