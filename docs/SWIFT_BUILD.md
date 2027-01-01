@@ -736,8 +736,8 @@ machines of GitHub cannot build an app. A Mac of GitHub can run Linux, and the S
 These Macs cannot start a virtual machine with the help of the processor, so QEMU imitates one. Phonetic
 takes 41 minutes there, and less than one on the same Mac without Linux. Actual Budget takes almost two
 hours. So only the four small apps are built like this every Sunday, after the others. None of them uses
-React Native: a new app of it did not finish there in three hours, and its compiler for JavaScript, Hermes,
-has only a program for x86 on Linux, while this Linux is for arm64.
+React Native: its compiler for JavaScript, Hermes, has only a program for x86 on Linux, while this Linux is
+for arm64. So a new app of it stopped there at that step, after 80 minutes.
 
 ```sh
 gh workflow run real-apps.yml -f apps=Phonetic -f linux=Phonetic   # on the Mac, and in Linux
