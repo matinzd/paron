@@ -13,6 +13,10 @@ name=$1
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
+name=$name awk -F '\t' '!/^#/ && $1 == ENVIRON["name"] { found = 1 } END { exit !found }' real-apps/expected.tsv || {
+    echo "error: real-apps/expected.tsv has no app with the name $name" >&2
+    exit 1
+}
 # The packages of some apps install a gem, which the Ruby of macOS in /usr/bin refuses.
 ruby=$(dirname "$(command -v ruby)")
 # shellcheck source=scripts/tools-of-linux.sh

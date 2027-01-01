@@ -23,8 +23,11 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/in/paron"
 (cd "$work/in" && paron sdk pack && mv ./*.tar.gz sdk.tar.gz)
 cp -R real-apps scripts "$work/in/paron"
-cat >"$work/in/run" <<END
-date -s @$(date +%s)
+date +%s >"$work/in/date"
+printf '%s\n' "$name" >"$work/in/name"
+# The quotes at END keep it a fixed text: nothing of this shell gets into the commands of Linux.
+cat >"$work/in/run" <<'END'
+date -s "@$(cat /in/date)"
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t tmpfs tmp /run
@@ -39,11 +42,12 @@ export HOME=/root
 cd /in
 paron sdk install sdk.tar.gz
 mkdir /out
-start=\$(date +%s)
+name=$(cat name)
+start=$(date +%s)
 # An app that hangs leaves its logs too.
-error=\$(timeout -v -k 60 3h paron/scripts/build-real-app.sh $name /out </dev/null 2>&1) && result=builds || result=stops
-printf '%s\t%s\t%s\t%s\n' $name \$result \$((\$(date +%s) - start)) \
-    "\$(echo "\$error" | tail -n 1 | tr '\t' ' ' | cut -c1-300)" >/out/result.tsv
+error=$(timeout -v -k 60 3h paron/scripts/build-real-app.sh "$name" /out </dev/null 2>&1) && result=builds || result=stops
+printf '%s\t%s\t%s\t%s\n' "$name" "$result" $(($(date +%s) - start)) \
+    "$(echo "$error" | tail -n 1 | tr '\t' ' ' | cut -c1-300)" >/out/result.tsv
 tar -cf /dev/vdc -C /out .
 sync
 echo o >/proc/sysrq-trigger

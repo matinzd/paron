@@ -396,6 +396,36 @@ fn a_real_app_with_another_result_is_an_error() {
     std::fs::remove_file(results).unwrap();
 }
 
+/// The name of an app comes from who starts the workflow. Only one of the list gets to the other scripts.
+#[test]
+fn a_name_that_is_not_in_the_list_is_refused() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out = std::env::temp_dir().join(format!("paron-names-{}", std::process::id()));
+    let made = out.join("made");
+    for name in [
+        format!("Bark; touch {}", made.display()),
+        format!("$(touch {})", made.display()),
+        "Bark\nClendar".to_owned(),
+        "../scripts/try-real-app".to_owned(),
+        String::new(),
+    ] {
+        let run = std::process::Command::new("scripts/try-real-app.sh")
+            .args([Path::new(&name), &out])
+            .env_remove("RUNNER_ENVIRONMENT")
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+        assert!(!run.status.success());
+        let error = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            error.contains("has no app with the name"),
+            "{name}: {error}"
+        );
+        assert!(!made.exists(), "{name}");
+    }
+    std::fs::remove_dir_all(out).unwrap();
+}
+
 /// The scripts of others must not run on the computer of a person, and their apps must not open there. There
 /// is no such app, so that this test starts nothing when a script does not refuse it.
 #[test]
