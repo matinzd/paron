@@ -1237,15 +1237,21 @@ impl<'a> Writer<'a> {
             let exceptions = set
                 .and_then(|set| set.strings("membershipExceptions"))
                 .unwrap_or_default();
-            let is_in = |file: &FolderFile| {
-                let is_exception =
-                    exceptions.contains(&file.path) || exceptions.contains(&file.member);
-                is_own != is_exception
-            };
             let folder = self.paths.get(&group.id).map(|it| on_disk(it));
             let folder = folder.unwrap_or_default();
-            let files = self.synchronized_files(group)?.into_iter().filter(is_in);
-            let mut files: Vec<FolderFile> = files.collect();
+            let mut files = self.synchronized_files(group)?;
+            if !is_own {
+                for name in &exceptions {
+                    if !files.iter().any(|it| it.is_named(name)) {
+                        self.warn(format!(
+                            "{}: the project gives '{name}' of this folder to a target, and there is no such file (in target '{}')",
+                            folder.display(),
+                            text(target, "name")
+                        ));
+                    }
+                }
+            }
+            files.retain(|file| is_own != exceptions.iter().any(|it| file.is_named(it)));
             // Beside its source, the tools take what a Mac compiled in the place of that.
             let paths = files.iter().map(|it| folder.join(&it.on_disk));
             let compiled = paths.filter_map(|it| crate::package::compiled_counterpart(&it));
@@ -1255,7 +1261,11 @@ impl<'a> Writer<'a> {
             let mut seen = Vec::new();
             for file in files {
                 let of_file = |table: &str| match set?.get(table)? {
-                    Plist::Dict(table) => table.get(&file.path).map(strings_of),
+                    Plist::Dict(table) => {
+                        let mut entries = table.entries().iter();
+                        let entry = entries.find(|(name, _)| file.is_named(name));
+                        entry.map(|(_, value)| strings_of(value))
+                    }
                     _ => None,
                 };
                 let mut attributes = of_file("attributesByRelativePath").unwrap_or_default();
@@ -1276,7 +1286,7 @@ impl<'a> Writer<'a> {
                 }
                 let lists = |table: &str| {
                     set.and_then(|set| set.strings(table))
-                        .is_some_and(|files| files.contains(&file.path))
+                        .is_some_and(|files| files.iter().any(|it| file.is_named(it)))
                 };
                 let id = format!("{}/{}", group.id, file.member);
                 let mut value = json!({
@@ -1366,6 +1376,9 @@ const PREVIEW_FOLDERS: &str = "DEVELOPMENT_ASSET_PATHS";
 /// How a project names all languages of a file together.
 const LOCALIZED: &str = "/Localized: ";
 
+/// The other way to write the same. Xcode reads both.
+const LOCALIZED_TOO: &str = "/Localized/";
+
 /// A file of a synchronized folder.
 struct FolderFile {
     /// Relative to the folder, and with accents of their own. The project names it so too.
@@ -1412,6 +1425,13 @@ impl FolderFile {
             path,
             on_disk,
         }
+    }
+
+    /// Whether a project means this file with a name in the exceptions of a folder. One language of
+    /// a file has no name there.
+    fn is_named(&self, name: &str) -> bool {
+        let of_all = name.strip_prefix(LOCALIZED_TOO);
+        name == self.member || of_all.is_some() && of_all == self.member.strip_prefix(LOCALIZED)
     }
 }
 
@@ -2465,6 +2485,83 @@ mod tests {
             let real = folder.join("Src/Info.plist");
             assert_eq!(found["INFOPLIST_FILE"], json!(real));
             assert_eq!(found.get(conditional), None);
+        }
+    }
+
+    /// Measured with `xcodebuild -dumpPIF` of Xcode 27.2. It names a file that is not there too, and
+    /// the build then stops.
+    #[test]
+    fn a_target_gets_all_languages_of_a_file_by_one_name() {
+        let all = ["Text.strings", "View.storyboard", "sub/Deep.storyboard"];
+        let tag = json!(["tagged"]);
+        for (index, (name, found)) in [
+            ("/Localized/View.storyboard", Some("View.storyboard")),
+            ("/Localized: View.storyboard", Some("View.storyboard")),
+            (
+                "/Localized/sub/Deep.storyboard",
+                Some("sub/Deep.storyboard"),
+            ),
+            (
+                "/Localized: sub/Deep.storyboard",
+                Some("sub/Deep.storyboard"),
+            ),
+            ("/Localized/Text.strings", Some("Text.strings")),
+            ("/Localized/View.strings", None),
+            ("/Localized/Base.lproj/View.storyboard", None),
+            ("Base.lproj/View.storyboard", None),
+            ("nl.lproj/Text.strings", None),
+            ("View.storyboard", None),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let project = project_with(
+                &format!("languages_{index}"),
+                &format!(
+                    r#"P = {{isa = PBXProject; mainGroup = G; targets = (T, K, M); buildConfigurationList = L; }};
+                    G = {{isa = PBXGroup; children = (Y); sourceTree = "<group>"; }};
+                    Y = {{isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; exceptions = (E, E2, E3); }};
+                    E = {{isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T; membershipExceptions = ("{name}"); }};
+                    E2 = {{isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = K; membershipExceptions = ("{name}"); }};
+                    E3 = {{isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = M; assetTagsByRelativePath = {{"{name}" = (tagged); }}; }};
+                    T = {{isa = PBXNativeTarget; name = App; buildPhases = (R); buildConfigurationList = L;
+                        fileSystemSynchronizedGroups = (Y); productType = "com.apple.product-type.application"; }};
+                    K = {{isa = PBXNativeTarget; name = Kit; buildPhases = (R); buildConfigurationList = L;
+                        productType = "com.apple.product-type.app-extension"; }};
+                    M = {{isa = PBXNativeTarget; name = More; buildPhases = (R); buildConfigurationList = L;
+                        fileSystemSynchronizedGroups = (Y); productType = "com.apple.product-type.application"; }};
+                    R = {{isa = PBXResourcesBuildPhase; files = (); }};
+                    L = {{isa = XCConfigurationList; buildConfigurations = (C); }};
+                    C = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }};"#
+                ),
+                &[
+                    "App/Base.lproj/View.storyboard",
+                    "App/nl.lproj/View.strings",
+                    "App/Base.lproj/Text.strings",
+                    "App/nl.lproj/Text.strings",
+                    "App/sub/Base.lproj/Deep.storyboard",
+                ],
+            );
+            let description = read(&project, None, &Scope::default()).unwrap();
+            let described = projects(&description.objects).into_values().next().unwrap();
+            let files = |target: usize, is_tagged: bool| {
+                let phase = &described["targets"][target]["buildPhases"][0];
+                let files = phase["buildFiles"].as_array().unwrap().iter();
+                let files = files.filter(|it| !is_tagged || it["assetTags"] == tag);
+                let files = files.map(|it| it["fileReference"].as_str().unwrap());
+                let files = files.map(|it| it.split_once(LOCALIZED).unwrap().1.to_string());
+                files.collect::<Vec<_>>()
+            };
+            let found: Vec<&str> = found.into_iter().collect();
+            let mut others = all.to_vec();
+            others.retain(|it| !found.contains(it));
+            assert_eq!(files(0, false), others, "{name}");
+            assert_eq!(files(1, false), found, "{name}");
+            assert_eq!(files(2, true), found, "{name}");
+            let warnings = &description.warnings;
+            assert_eq!(warnings.len(), 1 - found.len(), "{warnings:?}");
+            let expected = format!("gives '{name}' of this folder to a target");
+            assert!(warnings.iter().all(|it| it.contains(&expected)));
         }
     }
 

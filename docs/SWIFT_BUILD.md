@@ -454,6 +454,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   catalogue need it, because the project can't name the encoding of a file that the build makes.
 * **The order of the files in a synchronized folder.** Xcode sorts them as the Finder does, and
   `paron pif` by the bytes of their names.
+* **A file that a target takes from the folder of another target, and that is not there.** Xcode stops
+  the build, and `paron` leaves the file out with a warning.
 * **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
 * **Metal and the other files that need a compiler of Apple.** The build stops, and
   then names the files that can be the reason, each with its compiler and its target.
