@@ -3020,12 +3020,13 @@ fn true_and_false_are_the_same_as_yes_and_no() {
         let text = std::fs::read_to_string(&path).expect("reads");
         let other = text.replace("=\"YES\"", "=\"true\"");
         let other = other.replace("=\"NO\"", "=\"false\"");
-        assert!(compiled(&text) == compiled(&other), "{path:?}");
-        count += usize::from(text != other);
+        let result = compiled(&text);
+        assert!(result == compiled(&other), "{path:?}");
+        count += usize::from(result.is_some() && text != other);
     }
     assert!(
         count > 50,
-        "only {count} samples have a setting that is on or off"
+        "only {count} samples compile and have a setting that is on or off"
     );
 }
 

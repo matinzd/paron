@@ -97,9 +97,9 @@ impl Element {
 /// What `boolValue` of Foundation says. Xcode writes `YES` and `NO`, and Expo `true` and `false`.
 pub fn is_yes(text: &str) -> bool {
     let text = text.trim_start();
-    let text = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let first = text.trim_start_matches('0').chars().next();
-    first.is_some_and(|it| matches!(it, 'Y' | 'y' | 'T' | 't' | '1'..='9'))
+    let number = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let number = number.trim_start_matches('0');
+    text.starts_with(['Y', 'y', 'T', 't']) || number.starts_with(|it| matches!(it, '1'..='9'))
 }
 
 /// Parse a document and return its root element.
@@ -370,7 +370,13 @@ mod tests {
         for text in ["YES", "true", "1", "yes", "TRUE", "y", "t", "2", " YES"] {
             assert!(is_yes(text), "{text:?}");
         }
+        for text in ["+1", "-1", "01", "-01", " +1", "-9"] {
+            assert!(is_yes(text), "{text:?}");
+        }
         for text in ["NO", "false", "0", "no", "FALSE", "n", "f", "x", "", "on"] {
+            assert!(!is_yes(text), "{text:?}");
+        }
+        for text in ["+YES", "-true", "0true", "00y", "+0", "+ 1", "0 1", "--1"] {
             assert!(!is_yes(text), "{text:?}");
         }
     }
