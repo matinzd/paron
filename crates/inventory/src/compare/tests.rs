@@ -282,6 +282,60 @@ fn one_other_pixel_is_a_difference() {
 }
 
 #[test]
+fn only_what_xcode_shows_each_time_can_be_different() {
+    let screens = |screens: &[&[u8]]| {
+        let screen = |pixels: &&[u8]| Png {
+            width: 1,
+            height: pixels.len() as u32,
+            pixels: pixels.iter().map(|it| [*it; 4]).collect(),
+            gray: false,
+            srgb: true,
+        };
+        screens.iter().map(screen).collect::<Vec<_>>()
+    };
+    let compare = |theirs: &[&[u8]], ours: &[&[u8]]| compare_starts(screens(theirs), screens(ours));
+    // One start of each is enough.
+    assert_eq!(compare(&[&[1, 9], &[1, 50]], &[&[1, 90], &[1, 50]]), "same");
+    // The second pixel has another colour in each start of Xcode's app.
+    assert_eq!(
+        compare(&[&[1, 9], &[1, 50]], &[&[1, 90], &[1, 130]]),
+        "no steady difference; 1 pixels not compared: they change between the starts of Xcode's app"
+    );
+    // One start of Paron's app is enough for the first pixel, and one of Xcode's for the second.
+    assert_eq!(
+        compare(&[&[1, 9], &[1, 50]], &[&[1, 90], &[20, 130]]),
+        "no steady difference; 1 pixels not compared: they change between the starts of Xcode's app"
+    );
+    assert_eq!(
+        compare(&[&[1, 9, 5], &[1, 50, 5]], &[&[1, 9, 70], &[1, 90, 80]]),
+        "different: 1 pixels, in the rows 2 to 2; \
+         0 pixels not compared: they change between the starts of Xcode's app"
+    );
+    // The first one has not, so the other colours are a fault, also when they change.
+    assert_eq!(
+        compare(&[&[1, 9], &[1, 50]], &[&[20, 90], &[30, 130]]),
+        "different: 1 pixels, in the rows 0 to 0; \
+         1 pixels not compared: they change between the starts of Xcode's app"
+    );
+    assert!(compare(&[&[1, 2]], &[&[1, 2, 3]]).starts_with("different: "));
+    // The order of the starts says nothing.
+    let changes = "no steady difference; 1 pixels not compared: they change between the starts of Xcode's app";
+    assert_eq!(compare(&[&[1, 4], &[1, 0], &[1, 8]], &[&[1, 50]]), changes);
+    assert_eq!(compare(&[&[1, 0], &[1, 4], &[1, 8]], &[&[1, 50]]), changes);
+    // An empty screen is no screen.
+    let nothing = "not compared: the app of Xcode shows nothing";
+    assert_eq!(compare(&[&[7, 7]], &[&[7, 7], &[1, 9]]), nothing);
+    assert_eq!(compare(&[], &[&[1, 9]]), nothing);
+    let nothing = "not compared: the app of Paron shows nothing";
+    assert_eq!(compare(&[&[1, 9]], &[&[7, 7]]), nothing);
+    assert_eq!(
+        compare(&[&[7, 7], &[1, 9]], &[&[7, 7], &[20, 9]]),
+        "different: 1 pixels, in the rows 0 to 0; \
+         0 pixels not compared: they change between the starts of Xcode's app"
+    );
+}
+
+#[test]
 fn the_bar_with_the_clock_is_not_a_part_of_the_app() {
     let screen = |rows: [u8; 28]| Png {
         width: 1,
