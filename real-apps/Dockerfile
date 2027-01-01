@@ -16,7 +16,7 @@ RUN cd /tmp && file=node-v$NODE-linux-arm64.tar.xz \
     && curl -fsSL "https://nodejs.org/dist/v$NODE/SHASUMS256.txt" | grep " $file\$" | sha256sum -c - \
     && tar -xJf "$file" -C /usr/local --strip-components=1 && rm "$file" \
     && npm install -g corepack && corepack enable && gem install --no-document cocoapods -v 1.17.0
-# scripts/build-real-app.sh runs only with the last one.
+# scripts/build-real-app.sh runs only with REAL_APPS_IMAGE.
 ENV COCOAPODS_ALLOW_ROOT=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 REAL_APPS_IMAGE=1
 ARG SWIFT_BUILD
 RUN mkdir -p /usr/local/lib/paron && curl -fsSL \

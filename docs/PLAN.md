@@ -115,7 +115,7 @@ more than the rest.
   have the SDK, so the tests on Linux use small modules in its place. On a Mac, GitHub builds the
   example apps with the engine and the tools of Linux, and
   [compares them with Xcode's](SWIFT_BUILD.md#the-comparison-with-xcode). A build in the container is
-  still done by hand. The apps of others are built only on a Mac since 2026-12-31
+  still done by hand. Of the apps of others, only four small ones are built on Linux since 2026-12-31
   ([more](SWIFT_BUILD.md#the-apps-of-real-apps)).
 * **What the comparison with Xcode found.** The entitlements of a simulator build
   ([issue 196](https://github.com/matinzd/paron/issues/196)) and three entries of an asset catalogue

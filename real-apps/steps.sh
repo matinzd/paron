@@ -9,7 +9,7 @@ change() { # <expression> <file>...
 
 is_linux() { [ "$(uname)" = Linux ]; }
 
-# Scripts of others and their apps run only on a Mac that is thrown away afterwards.
+# Scripts of others and their apps run only on a Mac that is thrown away afterwards, or in Linux on it.
 on_a_mac_of_github() { # <name>
     [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] || {
         echo "error: $1 is an app of others, and is built and opened only on the Macs of GitHub" >&2

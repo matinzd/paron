@@ -13,6 +13,8 @@ on:
     inputs:
       apps:
         description: The names of the apps to build and open, or nothing for all
+      linux:
+        description: The names of the apps to build in Linux on a Mac, about 40 times slower, or nothing for none
   pull_request:
     paths: [real-apps/**, 'scripts/*real-app*', scripts/open-app.sh, .github/workflows/real-apps.yml]
 
@@ -36,6 +38,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       apps: ${{ steps.list.outputs.apps }}
+      linux: ${{ steps.list.outputs.linux }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,13 +49,21 @@ jobs:
       - id: list
         env:
           APPS: ${{ inputs.apps }}
+          # Small ones, because Linux is slow there: scripts/build-real-app-in-linux.sh says why.
+          IN_LINUX: ${{ github.event_name == 'schedule' && 'ActualBudget Clendar Phonetic Seafile' || inputs.linux }}
         run: |
           all=$(grep -v '^#' real-apps/expected.tsv | cut -f1)
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             changed=$(git diff --name-only --diff-filter=d HEAD^1 -- 'real-apps/*.sh' | xargs -rn1 basename -s .sh | grep -vx steps || true)
             APPS=${changed:-Bark}
+            git diff --quiet HEAD^1 -- real-apps/Dockerfile real-apps/steps.sh 'scripts/build-real-app*' scripts/try-real-app.sh ||
+              IN_LINUX=Phonetic
           fi
-          echo "apps=$(jq -nc '$ARGS.positional' --args ${APPS:-$all})" | tee -a "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2086 # One argument for each app.
+          {
+            echo "apps=$(jq -nc '$ARGS.positional' --args ${APPS:-$all})"
+            echo "linux=$(jq -nc '$ARGS.positional' --args $IN_LINUX)"
+          } | tee -a "$GITHUB_OUTPUT"
 
   start:
     needs: list
@@ -99,8 +110,71 @@ jobs:
           path: ${{ runner.temp }}/results
           retention-days: 14
 
+  # The disk for the job below, without an SDK.
+  linux-image:
+    needs: list
+    if: needs.list.outputs.linux != '[]'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          scripts/build-real-app-image.sh "$RUNNER_TEMP/linux"
+          cd "$RUNNER_TEMP/linux"
+          sudo chown "$USER" ./*
+          zstd -q -T0 --sparse --rm disk && ls -lh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: ${{ runner.temp }}/linux
+          retention-days: 1
+          compression-level: 0
+
+  # Linux runs on the Mac, because Apple's SDK must not leave it (docs/APPLE.md). It waits for the jobs
+  # above, so that some Macs stay free here too.
+  linux:
+    needs: [list, start, linux-image]
+    if: ${{ !cancelled() && needs.linux-image.result == 'success' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        app: ${{ fromJSON(needs.list.outputs.linux) }}
+    name: linux ${{ matrix.app }}
+    runs-on: xcode-27
+    timeout-minutes: 300
+    env:
+      APP: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
+          save: false
+      - run: cargo build --release -p paron -p inventory
+      - run: brew install qemu
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux
+          path: ${{ runner.temp }}/linux
+      - run: zstd -q -d --sparse --rm "$RUNNER_TEMP/linux/disk.zst"
+      - name: Build the app with Paron in Linux and open it
+        run: scripts/try-real-app.sh "$APP" "$RUNNER_TEMP/results/$APP-linux" "$RUNNER_TEMP/linux"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/results/$APP-linux/app.tar"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.app }}-linux
+          path: ${{ runner.temp }}/results
+          retention-days: 14
+
   report:
-    needs: start
+    needs: [start, linux]
     if: ${{ !cancelled() && needs.start.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
