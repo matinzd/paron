@@ -35,7 +35,7 @@ fn segment(
         ("UICenter", point(0.0, 16.0)),
         ("UIDeepDrawRect", Value::Empty),
     ];
-    if element.attribute("enabled") == Some("NO") {
+    if !element.flag("enabled", true) {
         attributes.push(("UIUserInteractionDisabled", Value::Empty));
     }
     attributes.extend([
@@ -92,18 +92,18 @@ pub(super) fn drawn(control: &Element, segments: &[usize]) -> Result<Vec<usize>,
 }
 
 pub(super) fn segmented_control(settings: &mut Settings) -> Result<(), String> {
-    settings.flag(("momentary", "YES"), "UIMomentary", true);
+    settings.flag("momentary", "UIMomentary", false);
     let segments = settings.segments;
     let segments = settings.graph.collection("NSMutableArray", segments);
     settings.push("UISegments", at(segments));
     settings.flag(
-        ("apportionsSegmentWidthsByContent", "YES"),
+        "apportionsSegmentWidthsByContent",
         "UIUseProportionalWidthSegments",
-        true,
+        false,
     );
     let selected = selected(settings.element)?.map_or(-1, |index| index as i64);
     settings.push("UISelectedSegmentIndex", number(selected));
-    settings.flag(("springLoaded", "YES"), "UISpringLoaded", true);
+    settings.flag("springLoaded", "UISpringLoaded", false);
     settings.colour(
         "selectedSegmentTintColor",
         "UISegmentedControlSelectedSegmentTintColor",
@@ -148,7 +148,7 @@ pub(super) fn date_picker(settings: &mut Settings) -> Result<(), String> {
     let minutes = number_attribute(settings.element, "minuteInterval")?;
     let minutes = minutes.unwrap_or_default() as i16;
     let is_timer = is_timer(settings.element);
-    let is_fixed = settings.is("useCurrentDate", "NO");
+    let is_fixed = !settings.element.flag("useCurrentDate", true);
     if is_timer {
         // The shortest time that it can count.
         if minutes != 0 {
@@ -204,9 +204,9 @@ pub(super) fn color_well(settings: &mut Settings) -> Result<(), String> {
     if !settings.colour("selectedColor", "UIColorWellColor")? {
         settings.push("UIColorWellColor", Value::Nil);
     }
-    let supports_alpha = match settings.is("supportsAlpha", "NO") {
-        true => Value::Flag,
-        false => Value::Empty,
+    let supports_alpha = match settings.element.flag("supportsAlpha", true) {
+        true => Value::Empty,
+        false => Value::Flag,
     };
     settings.push("UIColorWellSupportsAlpha", supports_alpha);
     let title = text_of(settings.element, "title")?;
@@ -339,7 +339,7 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
         }
         // One that is off always has the same alpha.
         "segmentedControl" => {
-            let is_off = element.attribute("enabled") == Some("NO");
+            let is_off = !element.flag("enabled", true);
             settings.extend((is_off && has("alpha")).then_some("alpha"));
             let has_both = |segment: &Element| {
                 let title = text_of(segment, "title").ok().flatten();

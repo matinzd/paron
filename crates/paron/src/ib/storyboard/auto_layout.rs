@@ -1,7 +1,7 @@
 //! The constraints of Auto Layout.
 
 use super::{Graph, at, id_of, name_class, number, number_attribute, same, variation};
-use crate::formats::xml::Element;
+use crate::formats::xml::{self, Element};
 use crate::ib::nib::Value;
 
 /// An attribute a constraint relates: its `NSLayoutAttribute` number, the plain
@@ -100,7 +100,8 @@ pub(super) fn constraint(
     let own = variation::with_constant(graph.context.size_classes, element)?;
     let symbolic = match (own.attribute("symbolic"), own.attribute("symbolType")) {
         (None, None) => false,
-        (Some("YES"), None) | (_, Some("standard")) => true,
+        (Some(value), None) if xml::is_yes(value) => true,
+        (_, Some("standard")) => true,
         _ => {
             return Err(format!(
                 "the constraint {id} uses spacing that is not supported yet"

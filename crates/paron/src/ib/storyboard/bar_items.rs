@@ -202,7 +202,7 @@ pub(super) fn navigation_item(
     let back = keyed(element, "barButtonItem", "backBarButtonItem");
     let back = back.map(|back| button(graph, back)).transpose()?;
     attributes.extend(back.map(|back| ("UIBackBarButtonItem", at(back))));
-    if element.attribute("leftItemsSupplementBackButton") == Some("YES") {
+    if element.flag("leftItemsSupplementBackButton", false) {
         attributes.push(("UILeftItemsSupplementBackButton", Value::Empty));
     }
     let mut buttons = |list, only| {
@@ -380,7 +380,7 @@ pub(super) fn button(graph: &mut Graph, element: &Element) -> Result<usize, Stri
     let mut attributes = Attributes::new();
     large_image(graph, element, &mut attributes)?;
     attributes.extend(view.map(|view| ("UICustomView", at(view))));
-    if element.attribute("enabled") != Some("NO") {
+    if element.flag("enabled", true) {
         attributes.push(("UIEnabled", Value::Empty));
     }
     let system = element.attribute("systemItem");
@@ -405,7 +405,7 @@ pub(super) fn button(graph: &mut Graph, element: &Element) -> Result<usize, Stri
     if matches!(system, Some("flexibleSpace" | "fixedSpace")) {
         attributes.push(("UIHidesSharedBG", Value::Empty));
     }
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     if is("hidden") {
         attributes.push(("UIItemHidden", Value::Empty));
     }
@@ -624,9 +624,10 @@ pub(super) fn style(element: &Element) -> Result<Option<Value>, String> {
 }
 
 pub(super) fn translucence(element: &Element) -> Value {
-    Value::Small(match element.attribute("translucent") {
-        Some("NO") => 2,
-        _ => 1,
+    Value::Small(if element.flag("translucent", true) {
+        1
+    } else {
+        2
     })
 }
 
@@ -657,7 +658,7 @@ fn navigation_bar(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     attributes.extend(style(element)?.map(|style| ("UIBarStyle", style)));
-    if element.attribute("largeTitles") == Some("YES") {
+    if element.flag("largeTitles", false) {
         attributes.push(("UIBarPrefersLargeTitles", Value::Empty));
     }
     let large = text_attributes(graph, element, "largeTitleTextAttributes", false)?;
@@ -939,9 +940,7 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
             "subtitle",
         ],
         // It only has an effect together with `hidesBarsOnSwipe`.
-        "navigationController" if element.attribute("hidesBarsOnSwipe") != Some("YES") => {
-            &["hidesBarsOnTap"]
-        }
+        "navigationController" if !element.flag("hidesBarsOnSwipe", false) => &["hidesBarsOnTap"],
         "tabBar" => &["shadowImage", "unselectedItemTintColor"],
         _ => &[],
     };
@@ -949,13 +948,12 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
         .iter()
         .copied()
         .filter(|name| {
-            let stock = match *name {
-                "hidesSearchBarWhenScrolling" => "YES",
-                _ => "NO",
+            let is_set = match *name {
+                "hidesBackButton" | "hidesBarsOnTap" | "selected" => element.flag(name, false),
+                "hidesSearchBarWhenScrolling" => !element.flag(name, true),
+                _ => element.attribute(name).is_some_and(|it| !it.is_empty()),
             };
-            let value = element.attribute(name).unwrap_or_default();
-            let mut children = element.children.iter();
-            !["", stock].contains(&value) || children.any(|child| child.is_for(name))
+            is_set || element.children.iter().any(|child| child.is_for(name))
         })
         .collect();
     if element.name.ends_with("Appearance") {

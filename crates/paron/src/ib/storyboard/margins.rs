@@ -75,10 +75,10 @@ pub(super) fn margins(element: &Element, attributes: &mut Attributes) -> Result<
         let margins = rect(margins.top, margins.left, margins.bottom, margins.right);
         attributes.push(("UIViewLayoutMargins", margins));
     }
-    if element.attribute("layoutMarginsFollowReadableWidth") == Some("YES") {
+    if element.flag("layoutMarginsFollowReadableWidth", false) {
         attributes.push(("UIViewLayoutMarginsFollowReadableWidth", Value::Empty));
     }
-    if element.attribute("preservesSuperviewLayoutMargins") == Some("YES") {
+    if element.flag("preservesSuperviewLayoutMargins", false) {
         attributes.push(("UIViewPreservesSuperviewMargins", Value::Empty));
         // One bit for each edge.
         attributes.push(("UIViewPreservesSpecificSuperviewMargins", Value::Small(15)));
@@ -86,7 +86,7 @@ pub(super) fn margins(element: &Element, attributes: &mut Attributes) -> Result<
     if element.name == "navigationBar" || directional_margins(element).is_some() {
         attributes.push(("UIViewLayoutMarginsAreDirectional", Value::Empty));
     }
-    if element.attribute("insetsLayoutMarginsFromSafeArea") == Some("NO") {
+    if !element.flag("insetsLayoutMarginsFromSafeArea", true) {
         attributes.push(("UIViewInsetsLayoutMarginsFromSafeArea", Value::Small(0)));
     }
     Ok(())

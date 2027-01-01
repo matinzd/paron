@@ -296,7 +296,7 @@ impl Frames {
 
 /// Whether a new size of a view changes the frames of the views inside it.
 fn resizes_parts(view: &Element) -> bool {
-    view.attribute("autoresizesSubviews") != Some("NO")
+    view.flag("autoresizesSubviews", true)
 }
 
 /// Whether the app runs on a system before [`KEEPS_FRAMES`].
@@ -469,7 +469,7 @@ fn placed(view: &Element) -> BTreeSet<&str> {
     ) {
         // Only a document without a known screen gets here, and that has no size class.
         related.extend(related_by_layout(SizeClasses::default(), element));
-        if element.attribute("translatesAutoresizingMaskIntoConstraints") == Some("NO") {
+        if !element.flag("translatesAutoresizingMaskIntoConstraints", true) {
             without_frame.extend(element.attribute("id"));
         }
         for child in &element.children {
@@ -535,7 +535,7 @@ fn rounded(mask: u8, (start, length): (f64, f64), origin: f64) -> (f64, f64) {
 }
 
 fn has_traits(document: &Element) -> bool {
-    document.attribute("useTraitCollections") == Some("YES")
+    document.flag("useTraitCollections", false)
 }
 
 /// The size of the screen that is selected in a document, if `ibtool` knows it.

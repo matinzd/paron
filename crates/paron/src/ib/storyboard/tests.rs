@@ -2998,6 +2998,38 @@ fn every_setting_of_the_samples_is_known() {
 }
 
 #[test]
+fn true_and_false_are_the_same_as_yes_and_no() {
+    // `ibtool` writes the same nibs for them too, for each of the samples.
+    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/StoryboardSample");
+    let compiled = |text: &str| {
+        let document = xml::parse(text).expect("parses");
+        let compiled = compile_for(&document, "", Options::default()).ok()?;
+        let files = compiled.files.into_iter().map(|it| (it.name, it.bytes));
+        Some((
+            files.collect::<Vec<_>>(),
+            warnings_after_compiling(&document, false),
+        ))
+    };
+    let mut count = 0;
+    for entry in std::fs::read_dir(samples).expect("lists") {
+        let path = entry.expect("lists").path();
+        let ending = path.extension().unwrap_or_default();
+        if ending != "storyboard" && ending != "xib" {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).expect("reads");
+        let other = text.replace("=\"YES\"", "=\"true\"");
+        let other = other.replace("=\"NO\"", "=\"false\"");
+        assert!(compiled(&text) == compiled(&other), "{path:?}");
+        count += usize::from(text != other);
+    }
+    assert!(
+        count > 50,
+        "only {count} samples have a setting that is on or off"
+    );
+}
+
+#[test]
 fn a_cell_with_two_previews_is_refused_by_name() {
     let segue = |number: u8| {
         format!(

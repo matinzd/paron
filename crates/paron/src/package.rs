@@ -149,7 +149,7 @@ pub(crate) fn is_launch_storyboard(source: &Path) -> bool {
         .flat_map(|scenes| scenes.children_named("scene"))
         .filter_map(|scene| scene.child("objects"))
         .flat_map(|objects| &objects.children);
-    document.attribute("launchScreen") == Some("YES")
+    document.flag("launchScreen", false)
         && controllers.any(|it| first.is_none() || it.attribute("id") == first)
 }
 

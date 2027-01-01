@@ -221,7 +221,7 @@ pub(super) fn view(
         Ok(Value::Double(padding.unwrap_or(0.0)))
     };
     let side_by_side = "prefersSideBySideTextAndSecondaryText";
-    let is_side_by_side = configuration.attribute(side_by_side) == Some("YES");
+    let is_side_by_side = configuration.flag(side_by_side, false);
     let style_number = || Value::Small(style.0);
     let configured = graph.add(
         "UIListContentConfiguration",

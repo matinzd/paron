@@ -76,9 +76,7 @@ pub(super) fn declare(graph: &mut Graph, view: &Element, unnamed: usize) -> Resu
 /// setting out, and says nothing.
 pub(super) fn left_out(document: &Element, warnings: &mut Vec<String>) {
     for guide in descendants(document) {
-        if guide.name == "viewLayoutGuide"
-            && guide.attribute("followsUndockedKeyboard") == Some("YES")
-        {
+        if guide.name == "viewLayoutGuide" && guide.flag("followsUndockedKeyboard", false) {
             warnings.push(format!(
                 "left out, because a nib has no place for it: followsUndockedKeyboard of a \
                  <viewLayoutGuide> {}",

@@ -7,7 +7,7 @@ use super::{
     Attributes, Graph, PlugIn, at, choice, colour_of, inlined, keyed, named_font, number,
     number_attribute, system_font, text_of,
 };
-use crate::formats::xml::Element;
+use crate::formats::xml::{self, Element};
 use crate::ib::nib::Value;
 
 /// The text of an `<attributedString>`: each part with the same look, one after another.
@@ -580,7 +580,7 @@ pub(super) struct Source {
 /// Whether the user can give parts of the text of a text field or a text view another look.
 fn allows_editing(element: &Element) -> bool {
     ["textField", "textView"].contains(&element.name.as_str())
-        && element.attribute("allowsEditingTextAttributes") == Some("YES")
+        && element.flag("allowsEditingTextAttributes", false)
 }
 
 /// Whether a label, a text field or a text view takes attributed text, and so no other text,
@@ -591,7 +591,7 @@ pub(super) fn takes_attributed(element: &Element, source: Source) -> bool {
 
 /// Whether the nib has the attributed text of a label, a text field or a text view.
 pub(super) fn has_attributed(element: &Element, source: Source) -> bool {
-    element.attribute("usesAttributedText") == Some("YES")
+    element.flag("usesAttributedText", false)
         || (allows_editing(element) && source.plug_in < PlugIn::PLAIN_FIELDS)
 }
 
@@ -680,7 +680,8 @@ fn lost_attributes(element: &Element, has_one_style: bool) -> Option<String> {
             names.extend(lists.map(|list| list.name.as_str()));
             // The nib has a direction, and UIKit reads it as the natural one.
             let is_lost = |name: &str| match style.attribute(name) {
-                None | Some("natural" | "NO") => false,
+                None | Some("natural") => false,
+                Some(value) if name.starts_with("allows") => xml::is_yes(value),
                 Some(value) => value.parse() != Ok(0.0),
             };
             names.extend(PARAGRAPH_LOSES.into_iter().filter(|name| is_lost(name)));

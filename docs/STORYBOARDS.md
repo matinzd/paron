@@ -44,6 +44,13 @@ another order, which changes nothing for the app. This happens only with
 `--auto-activate-custom-fonts`, which is the setting `IBSC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS`, or
 `IBC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS` for a xib. Both are on by default.
 
+## Settings that are on or off
+
+Xcode writes `YES` and `NO`. Other programs write storyboards too: Expo has `true` and `false` in
+the one of its splash screen. `ibtool` reads them as `boolValue` of Foundation does: `Y`, `y`, `T`,
+`t` and a digit from 1 to 9 at the start mean yes, and everything else means no. In `paron`, each
+of these settings is read by `Element::flag`.
+
 ## The nib: `NIBArchive`, version 1
 
 The `.nib` files are **not** keyed-archive plists. Each begins with `NIBArchive`,

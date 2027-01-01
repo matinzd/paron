@@ -73,7 +73,7 @@ pub(super) fn attributes(
     let distribution = choice(element, "distribution", choices("distribution"))?;
     let alignment = choice(element, "alignment", choices("alignment"))?;
     let spacing = spacing(element)?.unwrap_or(0.0);
-    let is_to_baseline = element.attribute("baselineRelativeArrangement") == Some("YES");
+    let is_to_baseline = element.flag("baselineRelativeArrangement", false);
     attributes.extend([
         ("UIStackViewAxis", axis.unwrap_or(first.clone())),
         (

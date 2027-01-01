@@ -66,14 +66,14 @@ pub(super) fn accessibility(
     if let Some(traits) = settings.child("accessibilityTraits") {
         let bits = TRAITS
             .iter()
-            .filter(|(name, _)| traits.attribute(name) == Some("YES"))
+            .filter(|(name, _)| traits.flag(name, false))
             .map(|(_, bit)| bit)
             .sum();
         let bits = graph.add("NSNumber", vec![("NS.intval", number(bits))]);
         attributes.push(("UIAccessibilityTraits", at(bits)));
     }
     if let Some(is_element) = keyed(settings, "bool", "isElement") {
-        let value = u8::from(is_element.attribute("value") == Some("YES"));
+        let value = u8::from(is_element.flag("value", false));
         let value = graph.add("NSNumber", vec![("NS.intval", Value::Small(value))]);
         attributes.push(("UIIsAccessibilityElement", at(value)));
     }

@@ -13,7 +13,7 @@ pub(super) fn label_attributes(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     let is_attributed = is("usesAttributedText");
     let attributed = match is_attributed {
         true => attributed_text(graph, element, "attributedText")?,
@@ -75,7 +75,7 @@ pub(super) fn label_attributes(
         _ => attributes.push(("UIBaselineAdjustment", Value::Small(1))),
     }
     let mut minimum_scale = None;
-    if element.attribute("adjustsFontSizeToFit") != Some("NO") {
+    if element.flag("adjustsFontSizeToFit", true) {
         attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
         // The document gives either; the label wants both.
         let size = match &attributed {
@@ -107,9 +107,9 @@ pub(super) fn label_attributes(
         attributes.push(("UILineBreakMode", Value::Small(line_break)));
     }
     let strategy = keyed(element, "lineBreakStrategy", "lineBreakStrategy")
-        .filter(|strategy| strategy.attribute("standard") != Some("YES"))
+        .filter(|strategy| !strategy.flag("standard", false))
         .map(|strategy| {
-            let bit = |name, bit| u8::from(strategy.attribute(name) == Some("YES")) * bit;
+            let bit = |name, bit| u8::from(strategy.flag(name, false)) * bit;
             bit("pushOut", 1) | bit("hangulWordPriority", 2)
         });
     attributes.extend(strategy.map(|bits| ("UILineBreakStrategy", Value::Small(bits))));
@@ -119,7 +119,7 @@ pub(super) fn label_attributes(
         None => text_alignment(element),
     };
     attributes.push(("UITextAlignment", Value::Small(alignment)));
-    if element.attribute("enabled") == Some("NO") {
+    if !element.flag("enabled", true) {
         attributes.push(("UIEnabled", Value::Flag));
     }
     if let Some(text) = &attributed {

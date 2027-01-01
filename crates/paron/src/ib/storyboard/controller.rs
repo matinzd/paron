@@ -105,7 +105,7 @@ pub(super) fn identifiers(graph: &mut Graph, element: &Element, attributes: &mut
     if let Some(identifier) = identifier {
         attributes.push(("UIStoryboardIdentifier", at(graph.string(identifier))));
     }
-    let shared = element.attribute("useStoryboardIdentifierAsRestorationIdentifier") == Some("YES");
+    let shared = element.flag("useStoryboardIdentifierAsRestorationIdentifier", false);
     let restoration = element
         .attribute("restorationIdentifier")
         .or(identifier.filter(|_| shared));
@@ -120,7 +120,7 @@ pub(super) fn presentation(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is = |name: &str| element.flag(name, false);
     if is("wantsFullScreenLayout") {
         attributes.push(("UIWantsFullScreenLayout", Value::Empty));
     }
@@ -149,7 +149,7 @@ pub(super) fn presentation(
         attributes.push(("UIPreferredContentSize", size));
     }
     if let Some(edges) = element.child("extendedEdge") {
-        let is_extended = |(_, name): &(usize, &str)| edges.attribute(name) == Some("YES");
+        let is_extended = |(_, name): &(usize, &str)| edges.flag(name, false);
         let names = ["top", "left", "bottom", "right"].into_iter().enumerate();
         let edges: i64 = names.filter(is_extended).map(|(bit, _)| 1 << bit).sum();
         if edges != 0b1111 {
@@ -159,7 +159,7 @@ pub(super) fn presentation(
     if is("extendedLayoutIncludesOpaqueBars") {
         attributes.push(("UIKeyExtendedLayoutIncludesOpaqueBars", Value::Small(1)));
     }
-    if element.attribute("automaticallyAdjustsScrollViewInsets") == Some("NO") {
+    if !element.flag("automaticallyAdjustsScrollViewInsets", true) {
         attributes.push(("UIKeyAutomaticallyAdjustsScrollViewInsets", Value::Small(0)));
     }
     if let Some(name) = element.attribute("interactionActivityTrackingBaseName") {
@@ -177,10 +177,10 @@ pub(super) fn split_view(
     compact: Option<usize>,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let style = match element.attribute("allowDoubleColumnStyle") {
-        _ if has_supplementary => Some(2),
-        Some("YES") => Some(1),
-        _ => None,
+    let is_double = element.flag("allowDoubleColumnStyle", false);
+    let style = match has_supplementary {
+        true => Some(2),
+        false => is_double.then_some(1),
     };
     attributes.extend(style.map(|style| ("UISplitViewControllerStyle", Value::Small(style))));
     attributes.extend(compact.map(|it| ("UISplitViewControllerCompactColumnVC", at(it))));
@@ -213,7 +213,7 @@ pub(super) fn split_view(
         let width = number_attribute(element, name)?;
         attributes.extend(width.map(|width| (key, Value::Double(width))));
     }
-    if element.attribute("presentsWithGesture") == Some("NO") {
+    if !element.flag("presentsWithGesture", true) {
         attributes.push(("UISplitViewControllerPresentsWithGesture", Value::Flag));
     }
     let edge = choice(element, "primaryEdge", &["leading", "trailing"])?;
@@ -255,14 +255,13 @@ pub(super) fn attributes(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let is = |name: &str, value: &str| element.attribute(name) == Some(value);
     let of =
         |name, names| Ok::<_, String>(choice(element, name, names)?.unwrap_or(Value::Small(0)));
     match element.name.as_str() {
         "pageViewController" => {
             // The spine is in the middle of a new one.
             let spine = element.attribute("spineLocation").unwrap_or("mid");
-            if spine == "mid" && !is("doubleSided", "YES") {
+            if spine == "mid" && !element.flag("doubleSided", false) {
                 return Err(format!(
                     "the pages of {} have a spine in the middle but only one side, which stops \
                      ibtool too",
@@ -280,14 +279,14 @@ pub(super) fn attributes(
                 _ => of("spineLocation", &["none", "min", "mid", "max"])?,
             };
             attributes.push(("UISpineLocation", spine));
-            if is("doubleSided", "YES") {
+            if element.flag("doubleSided", false) {
                 attributes.push(("UIDoubleSided", Value::Empty));
             }
             let spacing = number_attribute(element, "pageSpacing")?.unwrap_or_default();
             attributes.push(("UIPageSpacing", number(spacing as i64)));
         }
         "avPlayerViewController" => {
-            let has_controls = super::boolean(!is("showsPlaybackControls", "NO"));
+            let has_controls = super::boolean(element.flag("showsPlaybackControls", true));
             attributes.push(("AVShowsPlaybackControls", has_controls));
             let gravity = element.attribute("videoGravity");
             let gravity = gravity.unwrap_or("AVLayerVideoGravityResizeAspect");
@@ -307,7 +306,7 @@ pub(super) fn attributes(
                     "GLKViewControllerResumeOnDidBecomeActiveCoderKey",
                 ),
             ] {
-                attributes.push((key, super::boolean(!is(name, "NO"))));
+                attributes.push((key, super::boolean(element.flag(name, true))));
             }
         }
         "lookAroundViewController" => {
@@ -315,7 +314,7 @@ pub(super) fn attributes(
                 ("navigationEnabled", "MKNavigationEnabled"),
                 ("showsRoadLabels", "MKShowsRoadLabels"),
             ] {
-                attributes.push((key, super::boolean(is(name, "YES"))));
+                attributes.push((key, super::boolean(element.flag(name, false))));
             }
             attributes.push(("MKPointOfInterestFilter", Value::Nil));
         }

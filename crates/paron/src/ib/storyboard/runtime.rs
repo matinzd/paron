@@ -4,7 +4,7 @@ use super::{
     Graph, at, colour_of, controls, image_object, keyed, number, number_attribute, pair_text,
     rect_text, text_of,
 };
-use crate::formats::xml::Element;
+use crate::formats::xml::{self, Element};
 use crate::ib::nib::Value;
 
 /// The properties an element sets by name, which the loader does last.
@@ -49,7 +49,7 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
     Ok(match attribute.attribute("type").unwrap_or_default() {
         "nil" => Value::Nil,
         "boolean" => {
-            let value = u8::from(text == Some("YES"));
+            let value = u8::from(text.is_some_and(xml::is_yes));
             at(graph.add("NSNumber", vec![("NS.intval", Value::Small(value))]))
         }
         "number" => {

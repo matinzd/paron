@@ -435,7 +435,7 @@ pub(super) fn add_controller<'a>(
     let held: Vec<usize> = inside.iter().map(|(_, object)| *object).collect();
     let views = variation::Held::with_views(views, variation::Kind::Plain);
     graph.held.insert(controller, views);
-    if element.attribute("autoresizesArchivedViewToFullSize") == Some("NO") && !is_placeholder {
+    if !element.flag("autoresizesArchivedViewToFullSize", true) && !is_placeholder {
         attributes.push(("UIAutoresizesArchivedViewToFullSize", Value::Flag));
     }
     if !toolbar_items.is_empty() && !is_placeholder {
@@ -464,7 +464,7 @@ pub(super) fn add_controller<'a>(
     if !is_placeholder {
         controller::presentation(graph, element, &mut attributes)?;
     }
-    if element.attribute("clearsSelectionOnViewWillAppear") == Some("NO") {
+    if !element.flag("clearsSelectionOnViewWillAppear", true) {
         attributes.push(("UIClearsSelectionOnViewWillAppear", Value::Flag));
     }
     // What a bar shows for the controllers that this one holds.
@@ -496,30 +496,32 @@ pub(super) fn add_controller<'a>(
             bar_items::fill_bar(graph, element, "toolbar", bar, shows)?;
             attributes.push(("UIToolbar", at(bar)));
         }
-        let is = |name, value| element.attribute(name) == Some(value);
         for (key, is_set) in [
-            ("UINavigationBarHidden", is("navigationBarHidden", "YES")),
-            ("UIToolbarShown", is("toolbarHidden", "NO")),
+            (
+                "UINavigationBarHidden",
+                element.flag("navigationBarHidden", false),
+            ),
+            ("UIToolbarShown", !element.flag("toolbarHidden", true)),
             (
                 "UINavigationControllerCondensesBarsWhenKeyboardAppears",
-                is("hidesBarsWhenKeyboardAppears", "YES"),
+                element.flag("hidesBarsWhenKeyboardAppears", false),
             ),
             (
                 "UINavigationControllerCondensesBarsOnSwipe",
-                is("hidesBarsOnSwipe", "YES"),
+                element.flag("hidesBarsOnSwipe", false),
             ),
             (
                 "UINavigationControllerHidesBarsWhenVerticallyCompact",
-                is("hidesBarsWhenVerticallyCompact", "YES"),
+                element.flag("hidesBarsWhenVerticallyCompact", false),
             ),
             (
                 "UINavigationControllerHidesBarsOnTap",
-                is("hidesBarsOnSwipe", "YES"),
+                element.flag("hidesBarsOnSwipe", false),
             ),
         ] {
             attributes.extend(is_set.then_some((key, Value::Empty)));
         }
-        if element.attribute("allowsImageEditing") == Some("YES") {
+        if element.flag("allowsImageEditing", false) {
             attributes.push(("UIAllowsImageEditing", Value::Empty));
         }
     }

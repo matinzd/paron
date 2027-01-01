@@ -245,7 +245,7 @@ impl<'a> Context<'a> {
     /// Whether the views of the scenes have a safe area that they don't mention.
     fn uses_safe_areas(&self) -> bool {
         self.document
-            .is_some_and(|document| document.attribute("useSafeAreas") == Some("YES"))
+            .is_some_and(|document| document.flag("useSafeAreas", false))
     }
 
     /// Whether the document says that it is for a system before iOS 17. Then its views
@@ -371,7 +371,7 @@ fn compile_with(
         is_base: options.is_base,
         minimum_os: options.minimum_os,
         plug_in: PlugIn::of(&document),
-        is_colour_matched: document.attribute("colorMatched") == Some("YES"),
+        is_colour_matched: document.flag("colorMatched", false),
         size_classes,
         frames: &layout::Frames::default(),
         others,
@@ -930,8 +930,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     table::warn_of_left_out(document, &mut warnings);
     background::left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
-        let is_used =
-            constraint.name == "constraint" && constraint.attribute("placeholder") != Some("YES");
+        let is_used = constraint.name == "constraint" && !constraint.flag("placeholder", false);
         let mut variations = constraint.children_named("variation").filter(|_| is_used);
         if variations.any(|variation| variation.attribute("constant").is_none()) {
             warnings.push(format!(

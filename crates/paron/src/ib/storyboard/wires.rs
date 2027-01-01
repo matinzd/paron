@@ -139,7 +139,7 @@ impl<'a> Wires<'a> {
                     property,
                     destination: to,
                     class: connection.attribute("collectionClass").unwrap_or("NSArray"),
-                    appends: is_of_a_view || connection.attribute("appends") == Some("YES"),
+                    appends: is_of_a_view || connection.flag("appends", false),
                 });
             }
             "action" => {

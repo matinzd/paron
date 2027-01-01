@@ -74,7 +74,7 @@ pub(super) fn check(root: &Element) -> Result<(), String> {
                 }
             }
         }
-        let is_on = |name| button.attribute(name) == Some("YES");
+        let is_on = |name| button.flag(name, false);
         if button.name == "button"
             && is_on("changesSelectionAsPrimaryAction")
             && is_on("showsMenuAsPrimaryAction")
@@ -251,7 +251,7 @@ fn flags(element: Option<&Element>, known: &[(&str, u8)]) -> Result<u8, String> 
     };
     let names: Vec<&str> = known.iter().map(|(name, _)| *name).chain(["key"]).collect();
     refuse_attributes(element, &names)?;
-    let is_on = |name: &str| element.attribute(name) == Some("YES");
+    let is_on = |name: &str| element.flag(name, false);
     Ok(known
         .iter()
         .filter(|(name, _)| is_on(name))

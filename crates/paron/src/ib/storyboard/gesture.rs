@@ -7,7 +7,7 @@ use super::{
     Attributes, Graph, Value, at, boolean, custom_class, declared_connections, id_of, number,
     number_attribute, refuse_others, runtime_attributes, same,
 };
-use crate::formats::xml::Element;
+use crate::formats::xml::{self, Element};
 
 /// What the elements are called, and the class of each.
 const CLASSES: [(&str, &str); 8] = [
@@ -58,7 +58,7 @@ pub(super) fn add(graph: &mut Graph, element: &Element) -> Result<(&'static str,
     }
 
     let mut attributes = Attributes::new();
-    let is = |name: &str, stock: bool| element.attribute(name).map_or(stock, |it| it == "YES");
+    let is = |name: &str, stock: bool| element.flag(name, stock);
     for (key, is_changed, value) in [
         (
             "UIGestureRecognizer.disabled",
@@ -235,7 +235,7 @@ fn flags(element: &Element, part: &str, names: &[&str]) -> Result<Vec<usize>, St
     let mut flags = Vec::new();
     for (name, value) in &part.attributes {
         match names.iter().position(|known| known == name) {
-            Some(flag) if value == "YES" => flags.push(flag),
+            Some(flag) if xml::is_yes(value) => flags.push(flag),
             None if name != "key" => {
                 return Err(format!(
                     "'{name}' of a <{}> is not supported yet",
@@ -264,7 +264,7 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
     if element.child("eventButtonMask").is_some() && element.name != "tapGestureRecognizer" {
         lost.push("buttonMaskRequired");
     }
-    if element.attribute("requiresExclusiveTouchType") == Some("NO") {
+    if !element.flag("requiresExclusiveTouchType", true) {
         lost.push("requiresExclusiveTouchType");
     }
     if is_recognizer(element) && !lost.is_empty() {
