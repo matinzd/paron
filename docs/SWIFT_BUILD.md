@@ -734,8 +734,8 @@ machines of GitHub cannot build an app. A Mac of GitHub can run Linux, and the S
 3. The Mac opens the app in the simulator, as above, and is thrown away with the SDK.
 
 These Macs cannot start a virtual machine with the help of the processor, so QEMU imitates one. Phonetic
-takes 41 minutes there, and less than one on the same Mac without Linux. So only the five small apps are
-built like this every Sunday.
+takes 41 minutes there, and less than one on the same Mac without Linux. Actual Budget takes almost two
+hours. So only the five small apps are built like this every Sunday, after the others.
 
 ```sh
 gh workflow run real-apps.yml -f apps=Phonetic -f linux=Phonetic   # on the Mac, and in Linux

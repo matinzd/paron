@@ -5,8 +5,8 @@
 #   scripts/build-real-app-in-linux.sh <name> <folder for the logs and the app> <folder with Linux>
 #
 # scripts/build-real-app-image.sh makes that folder. These Macs cannot start a virtual machine with the
-# help of the processor, so qemu imitates one, and a build takes about 20 times as long as in a container
-# on a Mac. It needs qemu, and `paron` on the PATH.
+# help of the processor, so qemu imitates one, and a build takes about 40 times as long as on the same Mac
+# without Linux. It needs qemu, and `paron` on the PATH.
 set -eu
 
 name=$1
@@ -51,10 +51,11 @@ END
 # Without a file system: Linux reads and writes a tar on these disks.
 COPYFILE_DISABLE=1 tar -cf "$work/in.tar" -C "$work" in
 mkfile -n 8g "$work/out.tar"
+# The changes of the disk, such as the SDK on it, are gone when qemu stops.
 qemu-system-aarch64 -M virt -cpu max,pauth-impdef=on -accel tcg,thread=multi -smp 3 -m 5120 \
     -kernel "$linux/kernel" -no-reboot -nographic -nic user,model=virtio-net-pci \
     -append 'root=/dev/vda rw console=ttyAMA0 net.ifnames=0 panic=-1 init=/bin/sh -- -c "tar -xmf /dev/vdb -C / && . /in/run"' \
-    -drive "file=$linux/disk,if=none,id=a,format=raw" -device virtio-blk-pci,drive=a,addr=5 \
+    -drive "file=$linux/disk,if=none,id=a,format=raw,snapshot=on" -device virtio-blk-pci,drive=a,addr=5 \
     -drive "file=$work/in.tar,if=none,id=b,format=raw,readonly=on" -device virtio-blk-pci,drive=b,addr=6 \
     -drive "file=$work/out.tar,if=none,id=c,format=raw" -device virtio-blk-pci,drive=c,addr=7 \
     </dev/null >"$out/linux.log" 2>&1 || true
