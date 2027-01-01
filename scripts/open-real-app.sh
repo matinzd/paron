@@ -84,20 +84,26 @@ open paron 1
 target/release/inventory shows "$out/paron-1.png"
 touch "$out/starts"
 
+# An app of Paron that stops here is an error, as at the first start. One of Xcode is not.
 compare() {
     for number in 1 2 3; do
         for tool in xcode paron; do
             [ "$tool $number" != 'paron 1' ] || continue
             # An app can leave passwords there, also when it is removed.
-            xcrun simctl keychain "$device" reset >&2
-            open "$tool" "$number" >&2 || { echo "the app of $tool stops"; return; }
+            xcrun simctl keychain "$device" reset
+            open "$tool" "$number" || {
+                echo "the app of $tool stops" >"$out/screen"
+                [ "$tool" = xcode ]
+                return
+            }
         done
     done
-    target/release/inventory screens "$out"/xcode-[123].png -- "$out"/paron-[123].png
+    target/release/inventory screens "$out"/xcode-[123].png -- "$out"/paron-[123].png >"$out/screen"
 }
 if [ -f "$out/xcode.tar" ]; then
     unpack "$out/xcode.tar" xcode
-    compare | tee "$out/screen"
+    compare
+    cat "$out/screen"
     for tool in xcode paron; do
         [ ! -f "$out/$tool-1.png" ] || cp "$out/$tool-1.png" "$apps/$name/$tool.png"
     done
