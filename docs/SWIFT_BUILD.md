@@ -733,7 +733,8 @@ both apps are opened three times, in turn, with nothing left from the start befo
 different when the app of Xcode shows the same colour there each time, and the app of `paron` never does.
 An app that is built [in Linux](#small-apps-on-linux) is compared with one that Xcode builds on the Mac.
 The table of the run has the result for each app. It is no error, because a person has to look at the
-cause. `report.html` in the results of an app has the differences between the files of both.
+cause. `report.html` in the results of an app has the differences between the files of both. There is none
+when the app of Xcode cannot be installed or started.
 
 ### Small apps on Linux
 
