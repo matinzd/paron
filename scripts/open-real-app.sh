@@ -30,12 +30,13 @@ value() { # <app> <key>
 }
 
 apps=$(mktemp -d)
-# Take the app out of an archive, as <folder>/<name>.app.
-unpack() { # <archive> <folder>
-    mkdir -p "$2/all"
-    tar -xf "$1" -C "$2/all"
+# Take the app out of an archive, as <folder for the tool>/<name>.app.
+unpack() { # <archive> <paron or xcode>
+    to=$apps/$name/$2
+    mkdir -p "$to/all"
+    tar -xf "$1" -C "$to/all"
     app=
-    for each in "$2"/all/*.app; do
+    for each in "$to"/all/*.app; do
         # The products can also have an app for a watch, and a clip.
         if [ "$(value "$each" WKApplication)" = true ] || value "$each" NSAppClip >/dev/null; then continue; fi
         [ -z "$app" ] || {
@@ -44,9 +45,14 @@ unpack() { # <archive> <folder>
         }
         app=$each
     done
-    mv "$app" "$2/$name.app"
-    app=$2/$name.app
+    mv "$app" "$to/$name.app"
+    app=$to/$name.app
     program=$app/$(value "$app" CFBundleExecutable)
+    # With Xcode's own build, this would test nothing of Paron. vtool has no name for the linker of LLVM.
+    if [ "$2" = paron ] && ! xcrun vtool -show-build "$program" | grep -qx ' *tool 4'; then
+        echo "error: the linker of LLVM did not make $name, so Paron did not build it" >&2
+        exit 1
+    fi
     [ $scenes = no ] || return 0
     oldest=$(xcrun vtool -show-build "$program" | awk '/minos/ { print $2; exit }')
     # 7 is the simulator of iOS.
@@ -58,12 +64,7 @@ device=$(xcrun simctl create paron-real-app "iPhone 17")
 trap 'xcrun simctl delete "$device" || true' EXIT
 xcrun simctl bootstatus "$device" -b >/dev/null
 
-unpack "$out/app.tar" "$apps/$name/paron"
-# With Xcode's own build, this would test nothing of Paron. vtool has no name for the linker of LLVM.
-xcrun vtool -show-build "$program" | grep -qx ' *tool 4' || {
-    echo "error: the linker of LLVM did not make $name, so Paron did not build it" >&2
-    exit 1
-}
+unpack "$out/app.tar" paron
 
 open() { # <paron or xcode> <number of the start>
     picture=$out/$1-$2.png
@@ -95,7 +96,7 @@ compare() {
     target/release/inventory screens "$out"/xcode-[123].png -- "$out"/paron-[123].png
 }
 if [ -f "$out/xcode.tar" ]; then
-    unpack "$out/xcode.tar" "$apps/$name/xcode"
+    unpack "$out/xcode.tar" xcode
     compare | tee "$out/screen"
     for tool in xcode paron; do
         [ ! -f "$out/$tool-1.png" ] || cp "$out/$tool-1.png" "$apps/$name/$tool.png"
