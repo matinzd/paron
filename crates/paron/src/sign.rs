@@ -2031,6 +2031,30 @@ fn with_identity(own: &[u8], granted: &[u8]) -> Vec<u8> {
     crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(own)).into_bytes()
 }
 
+/// Whether an entitlement is only for the sandbox of a Mac. An app for both systems often has one
+/// file with all of them. No profile for iOS has these, so a device refuses an app that asks for one.
+/// Measured with Xcode 27.2, which keeps only this part of `com.apple.security.`.
+fn is_for_a_mac(key: &str) -> bool {
+    const FOR_IOS: [&str; 4] = [
+        "attestation.access",
+        "exception.",
+        "hardened-process",
+        "system-groups",
+    ];
+    key.strip_prefix("com.apple.security.").is_some_and(|name| {
+        name != "application-groups" && !FOR_IOS.iter().any(|it| name.starts_with(it))
+    })
+}
+
+/// The entitlements that Xcode gives an app for iOS, of the ones that the project names.
+fn for_ios(own: Vec<u8>) -> Vec<u8> {
+    let Some(mut all) = entitlements_dict(&own) else {
+        return own;
+    };
+    all.entries_mut().retain(|(key, _)| !is_for_a_mac(key));
+    crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(all)).into_bytes()
+}
+
 /// The entitlements of an app that its profile does not have.
 fn not_granted(own: &[u8], profile: &[u8]) -> Vec<String> {
     let (Some(own), Some(profile)) = (entitlements_dict(own), entitlements_dict(profile)) else {
@@ -2289,7 +2313,13 @@ pub(crate) fn sign_app(
         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
         \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
         <plist version=\"1.0\">\n<dict/>\n</plist>\n";
-    let mut entitlements = entitlements.map(|own| if simulator { NONE.to_vec() } else { own });
+    let mut entitlements = entitlements.map(|own| {
+        if simulator {
+            NONE.to_vec()
+        } else {
+            for_ios(own)
+        }
+    });
 
     // With no profile given, find one that grants this bundle identifier.
     let profile = match &options.profile {
@@ -2478,6 +2508,42 @@ pub(crate) mod tests {
             not_granted(own.as_bytes(), granted.as_bytes()),
             ["aps-environment"]
         );
+    }
+
+    #[test]
+    fn an_app_for_ios_asks_for_nothing_of_a_mac() {
+        // What an app for a device has in its signature, after Xcode 27.2 built and signed it.
+        let kept = [
+            "application-identifier",
+            "aps-environment",
+            "com.apple.developer.healthkit",
+            "com.apple.private.security.container-required",
+            "com.apple.security",
+            "com.apple.security.application-groups",
+            "com.apple.security.attestation.access",
+            "com.apple.security.exception.mach-lookup.global-name",
+            "com.apple.security.hardened-process",
+            "com.apple.security.hardened-process.hardened-heap",
+            "com.apple.security.system-groups",
+            "com.apple.vm.networking",
+        ];
+        let left_out = [
+            "com.apple.security.app-sandbox",
+            "com.apple.security.application-groups.invented",
+            "com.apple.security.cs.allow-jit",
+            "com.apple.security.device.camera",
+            "com.apple.security.files.user-selected.read-only",
+            "com.apple.security.get-task-allow",
+            "com.apple.security.invented",
+            "com.apple.security.network.client",
+            "com.apple.security.personal-information.location",
+            "com.apple.security.temporary-exception.mach-lookup.global-name",
+        ];
+        let keys = kept.iter().chain(&left_out);
+        let keys: String = keys.map(|it| format!("<key>{it}</key><true/>")).collect();
+        let own = format!("<plist version=\"1.0\"><dict>{keys}</dict></plist>");
+        let found = entitlements_dict(&for_ios(own.into_bytes())).unwrap();
+        assert_eq!(found.keys(), kept);
     }
 
     #[test]

@@ -60,8 +60,9 @@ does not start the app.
 
 * **Entitlements.** They are the ones that Xcode writes: `$(AppIdentifierPrefix)` is the team of
   `--team`, or else of the certificate. The profile gives an app its identity. An entitlement that the
-  profile does not have gives a warning, because a device refuses such an app. For the simulator,
-  they are in a section of the program, as in Xcode.
+  profile does not have gives a warning, because a device refuses such an app. The ones for the
+  sandbox of a Mac, such as `com.apple.security.app-sandbox`, are left out, as in Xcode. An app for
+  the simulator has its entitlements in a section of the program.
 * **The password** of the identity is in a file that only you can read, and that goes away after the
   build. Swift Build writes its commands and their variables into its folder, so it does not get
   the password.

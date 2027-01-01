@@ -1634,10 +1634,17 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     let out = temporary("archive");
     let folder = out.join("identity");
     let options = identity(&folder);
+    let example = out.join("HelloExtension");
+    copy_example("HelloExtension", &example);
+    // An app that is for a Mac too has all of its entitlements in one file.
+    let file = example.join("App/App.entitlements");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let more = "<dict><key>com.apple.security.app-sandbox</key><true/>";
+    std::fs::write(&file, text.replace("<dict>", more)).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
         .args(["xcodebuild", "archive"])
         .args(["-scheme", "HelloExtension", "-project"])
-        .arg(fixtures().join("HelloExtension/HelloExtension.xcodeproj"))
+        .arg(example.join("HelloExtension.xcodeproj"))
         .args(["-destination", "generic/platform=iOS"])
         .args(options)
         .arg("-derivedDataPath")
@@ -1655,6 +1662,7 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     // The profile does not have the group that the extension shares.
     let warning = "does not have the entitlement com.apple.security.application-groups";
     assert!(text.contains(warning) || errors.contains(warning), "{text}");
+    assert!(!text.contains("entitlement com.apple.security.app-sandbox"));
 
     let app = out.join("App.xcarchive/Products/Applications/HelloExtension.app");
     let info = std::fs::read(app.join("Info.plist")).unwrap();
