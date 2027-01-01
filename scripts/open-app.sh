@@ -17,8 +17,12 @@ open_app() { # <device> <folder of the app> <picture> <seconds that it must run,
     end=$(($(date +%s) + 180))
     while [ $tries -lt 10 ] && [ "$(date +%s)" -lt $end ]; do
         sleep 1
-        xcrun simctl io "$1" screenshot "$3.new" >/dev/null 2>&1
-        if target/release/inventory shows "$3.new"; then
+        xcrun simctl io "$1" screenshot "$3.new" >/dev/null 2>&1 || {
+            tries=$((tries + 1))
+            continue
+        }
+        # The callers say so when the last one is still empty.
+        if target/release/inventory shows "$3.new" 2>/dev/null; then
             ! cmp -s "$3" "$3.new" || break
             tries=$((tries + 1))
         fi
