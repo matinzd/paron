@@ -8,3 +8,4 @@ prepare() {
 }
 folder=ios/App
 arguments="-workspace App.xcworkspace -scheme App IPHONEOS_DEPLOYMENT_TARGET=15.0"
+scenes=no

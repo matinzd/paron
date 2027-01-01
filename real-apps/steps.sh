@@ -9,6 +9,14 @@ change() { # <expression> <file>...
 
 is_linux() { [ "$(uname)" = Linux ]; }
 
+# Scripts of others and their apps run only on a Mac that is thrown away afterwards.
+on_a_mac_of_github() { # <name>
+    [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] || {
+        echo "error: $1 is an app of others, and is built and opened only on the Macs of GitHub" >&2
+        exit 1
+    }
+}
+
 # Run a command that is or that starts `pod install`. docs/SWIFT_BUILD.md says why it needs these
 # variables on Linux.
 with_pods() { # <command>...

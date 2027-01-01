@@ -19,16 +19,12 @@ mkdir -p "$out/$name"
 paron=$PWD/target/release/paron
 case $example in
 real-apps/*)
-    # Scripts of others run here. Only a Mac that GitHub throws away afterwards is for that.
-    [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] || {
-        echo "error: $example is an app of others, and is built only on the Macs of GitHub" >&2
-        exit 1
-    }
+    export REAL_APPS="$PWD/real-apps"
+    . real-apps/steps.sh
+    on_a_mac_of_github "$example"
     # It says where the sources are, what to do before the build and how to build.
     folder=.
     repository=
-    export REAL_APPS="$PWD/real-apps"
-    . real-apps/steps.sh
     # shellcheck source=real-apps/Bark.sh
     . "./$example.sh"
     mkdir "$out/$name/source"

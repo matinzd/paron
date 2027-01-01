@@ -9,3 +9,4 @@ prepare() {
 folder=apps/mobile/ios
 arguments="-workspace Notesnook.xcworkspace -scheme Notesnook IPHONEOS_DEPLOYMENT_TARGET=15.6"
 configuration=Release
+scenes=no

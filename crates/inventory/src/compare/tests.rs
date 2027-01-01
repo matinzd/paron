@@ -363,21 +363,65 @@ fn each_real_app_has_an_expected_result() {
     assert_eq!(names, expected);
 }
 
-/// The scripts of others must not run on the Mac of a person. There is no such app, so that this test
-/// starts nothing when the script does not refuse it.
+/// A run of the real apps is good only when each result is the one of the list.
 #[test]
-fn an_app_of_others_is_not_built_here() {
+fn a_real_app_with_another_result_is_an_error() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let results = std::env::temp_dir().join(format!("paron-results-{}", std::process::id()));
+    let check = |line: &str| {
+        std::fs::write(&results, line).unwrap();
+        let run = std::process::Command::new("scripts/check-real-apps.sh")
+            .arg(&results)
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+        let text = String::from_utf8(run.stdout).unwrap();
+        (run.status.success(), text)
+    };
+    let refused =
+        "StandardNotes\tstops\t9\terror: call to consteval function 'fmt::x' is not constant\n";
+    for line in ["Bark\tbuilds\t9\t\n", refused] {
+        let (is_good, text) = check(line);
+        assert!(is_good, "{line}{text}");
+    }
+    for (line, error) in [
+        ("Bark\tstops\t9\tno\n", "says that it builds"),
+        ("StandardNotes\tbuilds\t9\t\n", "says that it stops"),
+        ("StandardNotes\tstops\t9\tno\n", "with another error"),
+        ("NoSuchApp\tbuilds\t9\t\n", "does not have it"),
+    ] {
+        let (is_good, text) = check(line);
+        assert!(!is_good && text.contains(error), "{line}{text}");
+    }
+    std::fs::remove_file(results).unwrap();
+}
+
+/// The scripts of others must not run on the computer of a person, and their apps must not open there. There
+/// is no such app, so that this test starts nothing when a script does not refuse it.
+#[test]
+fn an_app_of_others_is_not_built_or_opened_here() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let out = std::env::temp_dir().join(format!("paron-of-others-{}", std::process::id()));
-    let run = std::process::Command::new("scripts/build-to-compare.sh")
-        .arg(&out)
-        .arg("real-apps/NoSuchApp")
-        .env_remove("RUNNER_ENVIRONMENT")
-        .current_dir(folder)
-        .output()
-        .unwrap();
-    assert!(!run.status.success());
-    let error = String::from_utf8_lossy(&run.stderr);
-    assert!(error.contains("only on the Macs of GitHub"), "{error}");
+    std::fs::create_dir_all(&out).unwrap();
+    for (script, first, second) in [
+        (
+            "build-to-compare.sh",
+            out.as_path(),
+            Path::new("real-apps/NoSuchApp"),
+        ),
+        ("open-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
+        ("build-real-app.sh", Path::new("NoSuchApp"), out.as_path()),
+    ] {
+        let run = std::process::Command::new(Path::new("scripts").join(script))
+            .args([first, second])
+            .env_remove("RUNNER_ENVIRONMENT")
+            .env_remove("REAL_APPS_IMAGE")
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+        assert!(!run.status.success());
+        let error = String::from_utf8_lossy(&run.stderr);
+        assert!(error.contains("is an app of others"), "{script}: {error}");
+    }
     std::fs::remove_dir_all(out).unwrap();
 }

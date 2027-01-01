@@ -17,3 +17,4 @@ prepare() {
         pods . && old_networking Pods
 }
 arguments="-workspace iNaturalist.xcworkspace -scheme iNaturalist IPHONEOS_DEPLOYMENT_TARGET=15.0"
+scenes=no

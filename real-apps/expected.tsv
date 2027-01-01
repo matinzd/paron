@@ -1,4 +1,5 @@
-# The apps of scripts/build-real-apps.sh: the name, whether it builds, why it stops, and a part of the error.
+# The apps of scripts/try-real-app.sh on a Mac: the name, and `builds`, or `stops` with why and a part of the
+# error. docs/SWIFT_BUILD.md has the ones that stop only on Linux.
 ActualBudget	builds
 Audiobookshelf	builds
 Bark	builds
@@ -11,11 +12,11 @@ Delta	builds
 Element	builds
 Fresh	builds
 FreshExpo	builds
-IceCubes	stops	It needs macros of Apple that are only for a Mac	external macro implementation type
+IceCubes	builds
 iNaturalist	builds
 JitsiMeet	builds
 Joplin	builds
-KeePassium	stops	CoreNFC in an app extension	CoreNFC
+KeePassium	builds
 Mastodon	builds
 Mattermost	builds
 Neocom	builds
@@ -23,14 +24,14 @@ Nextcloud	builds
 NextcloudTalk	builds
 NMFearth	builds
 Notesnook	builds
-OpenEdX	stops	SwiftGen is a program for a Mac, and Xcode 27.2 refuses its code too	swiftgen: cannot execute binary file
+OpenEdX	stops	Xcode 27.2 refuses its code too	variable 'self.type' used before being initialized
 Phonetic	builds
 Pixy	builds
-PocketCasts	stops	Its generate_code needs the shell of a Mac and SwiftGen, a program for a Mac	generate_code] Error
+PocketCasts	builds
 RocketChat	builds
 Seafile	builds
 Sill	builds
-Simplenote	stops	The oldest format of a data model, and the name of an included file in other letters	Version.public.xcconfig
+Simplenote	stops	The oldest format of a data model	Could not determine generated file paths for Core Data code generation
 StandardNotes	stops	Xcode 27.2 refuses it too	call to consteval function 'fmt::
 Swiftfin	builds
 SwiftHub	builds
@@ -38,4 +39,4 @@ Thunderbird	builds
 Tinode	builds
 UnstoppableWallet	builds
 VLC	builds
-Wikipedia	stops	It needs macros of Apple that are only for a Mac	external macro implementation type
+Wikipedia	builds

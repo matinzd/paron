@@ -11,3 +11,4 @@ arguments="-workspace Pixy.xcworkspace -scheme Pixy"
 configuration=Release
 # The app of the store. A script of the build reads it too.
 export EXPO_PUBLIC_APP_VARIANT=production
+scenes=no
