@@ -600,10 +600,12 @@ fn compare_starts(mut theirs: Vec<Png>, mut ours: Vec<Png>) -> String {
         if theirs.iter().any(is_found) {
             continue;
         }
-        if theirs
-            .iter()
-            .all(|one| is_same(one.pixels[at], first.pixels[at]))
-        {
+        let is_steady = |one: &Png| {
+            theirs
+                .iter()
+                .all(|two| is_same(one.pixels[at], two.pixels[at]))
+        };
+        if theirs.iter().all(is_steady) {
             different += 1;
             let row = at / first.width as usize;
             rows = Some((rows.map_or(row, |(top, _)| top), row));

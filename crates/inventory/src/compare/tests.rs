@@ -307,6 +307,10 @@ fn only_what_xcode_shows_each_time_can_be_different() {
         "different: 1 pixels, in the rows 0 to 0; 1 pixels change with each start of Xcode's app"
     );
     assert!(compare(&[&[1, 2]], &[&[1, 2, 3]]).starts_with("different: "));
+    // The order of the starts says nothing.
+    let changes = "same, but 1 pixels change with each start of Xcode's app";
+    assert_eq!(compare(&[&[1, 4], &[1, 0], &[1, 8]], &[&[1, 50]]), changes);
+    assert_eq!(compare(&[&[1, 0], &[1, 4], &[1, 8]], &[&[1, 50]]), changes);
     // An empty screen is no screen.
     let nothing = "not compared: the app of Xcode shows nothing";
     assert_eq!(compare(&[&[7, 7]], &[&[7, 7], &[1, 9]]), nothing);
