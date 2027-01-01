@@ -11,14 +11,19 @@ open_app() { # <device> <folder of the app> <picture> <seconds that it must run,
     pid=${pid##*: }
     sleep "$4"
     rm -f "$3"
-    # On a busy Mac, an app shows nothing at first.
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
+    # Something can move all the time. On a busy Mac, an app shows nothing at first, in some cases for more
+    # than a minute.
+    tries=0
+    end=$(($(date +%s) + 180))
+    while [ "$(date +%s)" -lt $end ]; do
         sleep 1
         xcrun simctl io "$1" screenshot "$3.new" >/dev/null 2>&1
-        if cmp -s "$3" "$3.new" && target/release/inventory shows "$3"; then
-            break
-        fi
+        is_still=$(cmp -s "$3" "$3.new" && echo yes || true)
         mv "$3.new" "$3"
+        tries=$((tries + 1))
+        if [ -n "$is_still" ] || [ $tries -ge 10 ]; then
+            target/release/inventory shows "$3" && break
+        fi
     done
     rm -f "$3.new"
     kill -0 "$pid" || return
