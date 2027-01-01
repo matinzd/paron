@@ -31,9 +31,13 @@ xcode=
 [ "${WITH_XCODE:-}" != true ] || xcode=xcode
 if [ -n "$linux" ]; then
     scripts/build-real-app-in-linux.sh "$name" "$out" "$linux"
-    # As a fault of Xcode, one in the steps before its build does not stop the app from Linux.
-    [ -z "$xcode" ] || error=$(scripts/build-real-app.sh "$name" "$out" xcode </dev/null 2>&1) ||
-        tail -n 1 <<<"$error" | cut -c1-300 >"$out/xcode.error"
+    if [ -n "$xcode" ]; then
+        # The steps before the build of Xcode write a log with the same name.
+        [ ! -f "$out/prepare.log" ] || mv "$out/prepare.log" "$out/prepare-linux.log"
+        # As a fault of Xcode, one in these steps does not stop the app from Linux.
+        error=$(scripts/build-real-app.sh "$name" "$out" xcode </dev/null 2>&1) ||
+            tail -n 1 <<<"$error" | cut -c1-300 >"$out/xcode.error"
+    fi
 else
     start=$SECONDS
     error=$(scripts/build-real-app.sh "$name" "$out" paron $xcode </dev/null 2>&1) && result=builds || result=stops
