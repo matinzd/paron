@@ -95,6 +95,7 @@ impl Element {
 }
 
 /// What `boolValue` of Foundation says. Xcode writes `YES` and `NO`, and Expo `true` and `false`.
+/// Only a rare character before the value, such as a line separator, can give another answer.
 pub fn is_yes(text: &str) -> bool {
     let text = text.trim_start();
     let number = text.strip_prefix(['+', '-']).unwrap_or(text);

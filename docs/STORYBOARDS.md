@@ -47,9 +47,9 @@ another order, which changes nothing for the app. This happens only with
 ## Settings that are on or off
 
 Xcode writes `YES` and `NO`. Other programs write storyboards too: Expo has `true` and `false` in
-the one of its splash screen. `ibtool` reads them as `boolValue` of Foundation does: `Y`, `y`, `T`,
-`t` and a digit from 1 to 9 at the start mean yes, and everything else means no. In `paron`, each
-of these settings is read by `Element::flag`.
+the one of its splash screen. `ibtool` reads them as `boolValue` of Foundation does. After white
+space, `Y`, `y`, `T` or `t` means yes. So does a digit from 1 to 9, also after a sign and zeros, as in
+`-01`. Everything else means no. In `paron`, `xml::is_yes` has this rule, and `Element::flag` uses it.
 
 ## The nib: `NIBArchive`, version 1
 
