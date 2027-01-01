@@ -731,6 +731,7 @@ gh workflow run real-apps.yml -f apps='Bark Tinode' -f xcode=true
 Some apps show another picture each time, such as an animation, a date or something from the network. So
 both apps are opened three times, in turn, with nothing left from the start before. A pixel counts as
 different when the app of Xcode shows the same colour there each time, and the app of `paron` never does.
+An app that is built [in Linux](#small-apps-on-linux) is compared with one that Xcode builds on the Mac.
 The table of the run has the result for each app. It is no error, because a person has to look at the
 cause. `report.html` in the results of an app has the differences between the files of both.
 

@@ -162,6 +162,9 @@ jobs:
           save: false
       - run: cargo build --release -p paron -p inventory
       - run: brew install qemu
+      # For the steps before the build with Xcode.
+      - if: env.WITH_XCODE == 'true'
+        run: npm install -g --force corepack && corepack enable
       - uses: actions/download-artifact@v8
         with:
           name: linux

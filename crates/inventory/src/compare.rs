@@ -613,12 +613,13 @@ fn compare_starts(mut theirs: Vec<Png>, mut ours: Vec<Png>) -> String {
             changing += 1;
         }
     }
-    let changes = format!("{changing} pixels change with each start of Xcode's app");
+    let changes =
+        format!("{changing} pixels not compared: they change between the starts of Xcode's app");
     match rows {
         Some((top, bottom)) => {
             format!("different: {different} pixels, in the rows {top} to {bottom}; {changes}")
         }
-        None => format!("same, but {changes}"),
+        None => format!("no steady difference; {changes}"),
     }
 }
 

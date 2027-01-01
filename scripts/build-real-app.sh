@@ -97,9 +97,11 @@ for tool in $tools; do
     # Nobody is there to allow the macros and plug-ins of packages. The rest is as in
     # scripts/build-to-compare.sh.
     xcode)
-        build "$out/xcode.log" "$out/xcode.tar" xcrun xcodebuild -skipMacroValidation \
-            -skipPackagePluginValidation ENABLE_DEBUG_DYLIB=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            >"$out/xcode.error" && rm "$out/xcode.error" || true
+        error=$(build "$out/xcode.log" "$out/xcode.tar" xcrun xcodebuild -skipMacroValidation \
+            -skipPackagePluginValidation ENABLE_DEBUG_DYLIB=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1) || {
+            rm -f "$out/xcode.tar"
+            tail -n 1 <<<"$error" | cut -c1-300 >"$out/xcode.error"
+        }
         ;;
     esac
 done

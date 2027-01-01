@@ -21,7 +21,7 @@ for folder in *; do
     [ "$result" = stops ] || starts=no
     [ ! -f "$folder/starts" ] || starts=yes
     screen=
-    [ ! -f "$folder/screen" ] || screen=$(tr '|`\n' '   ' <"$folder/screen")
+    [ ! -f "$folder/screen" ] || screen=\`$(tr '|`\n' '   ' <"$folder/screen")\`
     echo "| $folder | $result${error:+: \`${error//[\`|]/ }\`} | $minutes | $starts | $screen |"
 done
 {
