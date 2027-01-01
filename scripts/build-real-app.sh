@@ -1,7 +1,10 @@
 #!/bin/bash
-# Build one app of the folder real-apps with Paron.
+# Build one app of the folder real-apps.
 #
-#   scripts/build-real-app.sh <name> <folder for the logs and the app>
+#   scripts/build-real-app.sh <name> <folder for the logs and the apps> [paron] [xcode]
+#
+# Without a tool, Paron builds it. The app of Paron comes in `app.tar`, and the one of Xcode in
+# `xcode.tar`. When Xcode stops, it is no error: `xcode.error` says why.
 #
 # This runs the scripts of others, so on a Mac it runs only on one of GitHub
 # (.github/workflows/real-apps.yml), after scripts/tools-of-linux.sh, and on Linux only in the image of
@@ -11,6 +14,8 @@ set -eu
 name=$1
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
+shift 2
+tools=${*:-paron}
 cd "$(dirname "$0")/.."
 export REAL_APPS=$PWD/real-apps
 
@@ -72,11 +77,29 @@ fi
 hermes=$(! is_linux || find . -path '*linux64-bin/hermesc' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
 [ -z "$hermes" ] || arguments="$arguments HERMES_CLI_PATH=$(readlink -f "$hermes")"
 cd "$folder"
-# shellcheck disable=SC2086 # Several arguments, none with a space.
-paron xcodebuild build $arguments -configuration "$configuration" ARCHS=arm64 \
-    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$work/build" >"$out/build.log" 2>&1 || {
-    reason "$out/build.log" '(^|: )(fatal )?error:| Error [0-9]+$|Exec format error'
-    exit 1
+build() { # <log> <file for the app> <command that takes the arguments of xcodebuild>...
+    log=$1
+    app=$2
+    shift 2
+    # The same folder for both tools, because a program can have its path in it.
+    rm -rf "$work/build"
+    # shellcheck disable=SC2086 # Several arguments, none with a space.
+    "$@" build $arguments -configuration "$configuration" ARCHS=arm64 \
+        -destination 'generic/platform=iOS Simulator' -derivedDataPath "$work/build" >"$log" 2>&1 || {
+        reason "$log" '(^|: )(fatal )?error:| Error [0-9]+$|Exec format error'
+        return 1
+    }
+    (cd "$work/build/Build/Products/$configuration-iphonesimulator" && tar -cf "$app" -- *.app)
 }
-cd "$work/build/Build/Products/$configuration-iphonesimulator"
-tar -cf "$out/app.tar" -- *.app
+for tool in $tools; do
+    case $tool in
+    paron) build "$out/build.log" "$out/app.tar" paron xcodebuild ;;
+    # Nobody is there to allow the macros and plug-ins of packages. The rest is as in
+    # scripts/build-to-compare.sh.
+    xcode)
+        build "$out/xcode.log" "$out/xcode.tar" xcrun xcodebuild -skipMacroValidation \
+            -skipPackagePluginValidation ENABLE_DEBUG_DYLIB=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            >"$out/xcode.error" && rm "$out/xcode.error" || true
+        ;;
+    esac
+done

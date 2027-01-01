@@ -5,6 +5,8 @@
 #
 # With the folder of scripts/build-real-app-image.sh, it builds the app in Linux on that Mac.
 #
+# With WITH_XCODE=true in the environment, Xcode builds the app too, and the first screens are compared.
+#
 # The folder gets the logs, the picture of the first screen, and `result.tsv` as scripts/check-real-apps.sh
 # reads it. An app that stops as real-apps/expected.tsv says is no error.
 set -eu
@@ -25,11 +27,14 @@ ruby=$(dirname "$(command -v ruby)")
 PATH="$PWD/target/release:$ruby:$PATH"
 export PATH
 
+xcode=
+[ "${WITH_XCODE:-}" != true ] || xcode=xcode
 if [ -n "$linux" ]; then
     scripts/build-real-app-in-linux.sh "$name" "$out" "$linux"
+    [ -z "$xcode" ] || scripts/build-real-app.sh "$name" "$out" xcode </dev/null
 else
     start=$SECONDS
-    error=$(scripts/build-real-app.sh "$name" "$out" </dev/null 2>&1) && result=builds || result=stops
+    error=$(scripts/build-real-app.sh "$name" "$out" paron $xcode </dev/null 2>&1) && result=builds || result=stops
     error=$(tail -n 1 <<<"$error" | tr '\t' ' ' | cut -c1-300)
     printf '%s\t%s\t%s\t%s\n' "$name" "$result" $((SECONDS - start)) "$error" | tee "$out/result.tsv"
 fi

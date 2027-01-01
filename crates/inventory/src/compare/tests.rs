@@ -282,6 +282,36 @@ fn one_other_pixel_is_a_difference() {
 }
 
 #[test]
+fn only_what_xcode_shows_each_time_can_be_different() {
+    let screen = |pixels: &[u8]| Png {
+        width: 1,
+        height: pixels.len() as u32,
+        pixels: pixels.iter().map(|it| [*it; 4]).collect(),
+        gray: false,
+        srgb: true,
+    };
+    let compare = |theirs: &[&[u8]], ours: &[&[u8]]| {
+        let all = |screens: &[&[u8]]| screens.iter().map(|it| screen(it)).collect::<Vec<_>>();
+        compare_starts(&all(theirs), &all(ours)).unwrap()
+    };
+    // One start of each is enough.
+    assert_eq!(compare(&[&[1, 9], &[1, 50]], &[&[1, 90], &[1, 50]]), "same");
+    // The second pixel has another colour in each start of Xcode's app.
+    assert_eq!(
+        compare(&[&[1, 9], &[1, 50]], &[&[1, 90], &[1, 130]]),
+        "same, but 1 pixels change with each start of Xcode's app"
+    );
+    // The first one has not, so the other colours are a fault, also when they change.
+    assert_eq!(
+        compare(&[&[1, 9], &[1, 50]], &[&[20, 90], &[30, 130]]),
+        "different: 1 pixels, in the rows 0 to 0; 1 pixels change with each start of Xcode's app"
+    );
+    assert!(compare(&[&[1]], &[&[1, 2]]).starts_with("different: "));
+    assert!(compare_starts(&[], &[screen(&[1])]).is_err());
+    assert!(compare_starts(&[screen(&[1])], &[]).is_err());
+}
+
+#[test]
 fn the_bar_with_the_clock_is_not_a_part_of_the_app() {
     let screen = |rows: [u8; 28]| Png {
         width: 1,

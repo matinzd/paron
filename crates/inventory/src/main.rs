@@ -7,7 +7,8 @@
 //! `docs/COVERAGE.md`; it needs nothing of Apple's. `summary` prints only the tables
 //! of that file, for a CI run.
 //! `compare` says what is different between the apps that `scripts/compare-with-xcode.sh` made, and
-//! `shows` whether an app shows something in a picture of the screen.
+//! `shows` whether an app shows something in a picture of the screen. `screens` compares several
+//! pictures of the app of Xcode with several ones of the app of `paron`.
 
 mod apple;
 mod compare;
@@ -35,12 +36,19 @@ fn main() -> ExitCode {
         ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
         ["summary"] => overview(report::summary).map(|text| print!("{text}")),
         ["shows", picture] => compare::shows(Path::new(picture)),
+        ["screens", ref pictures @ ..] => pictures
+            .split(|word| *word == "--")
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| "usage: inventory screens <pictures of Xcode> -- <of Paron>".to_string())
+            .and_then(|[theirs, ours]: [&[&str]; 2]| compare::screens(theirs, ours))
+            .map(|text| println!("{text}")),
         ["compare", "--some", folder, ref names @ ..] => {
             compare::run(Path::new(folder), names, false)
         }
         ["compare", folder, ref names @ ..] => compare::run(Path::new(folder), names, true),
         _ => Err(
-            "usage: inventory record | types | report | summary | shows <picture> | compare [--some] <folder> <apps>"
+            "usage: inventory record | types | report | summary | shows <picture> | screens <pictures> -- <pictures> | compare [--some] <folder> <apps>"
                 .to_string(),
         ),
     };

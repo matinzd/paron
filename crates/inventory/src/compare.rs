@@ -540,22 +540,80 @@ fn property_lists(data: &[u8]) -> Vec<Plist> {
     all
 }
 
+/// Nobody sees such a step. The panels of glass in Bark have some, and the shadows in Fresh have
+/// steps of 3 in some runs.
+const NOISE: u8 = 4;
+
+fn is_same(one: [u8; 4], two: [u8; 4]) -> bool {
+    std::iter::zip(one, two).all(|(a, b)| a.abs_diff(b) <= NOISE)
+}
+
 /// `None` when two screens look the same, without the bar with the clock. The system draws that, and
 /// the simulator sometimes draws a black area around the camera too.
 fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
-    /// Nobody sees such a step. The panels of glass in Bark have some, and the shadows in Fresh have
-    /// steps of 3 in some runs.
-    const NOISE: u8 = 4;
     if (theirs.width, theirs.height) != (ours.width, ours.height) {
         return Some("the screens have another size".to_string());
     }
-    let is_different = |(one, two): &(&[u8; 4], &[u8; 4])| {
-        std::iter::zip(*one, *two).any(|(a, b)| a.abs_diff(*b) > NOISE)
-    };
     let all = ours.pixels.len();
     let pairs = theirs.pixels.iter().zip(&ours.pixels).skip(bar(ours));
-    let count = pairs.filter(is_different).count();
+    let count = pairs.filter(|(one, two)| !is_same(**one, **two)).count();
     (count > 0).then(|| format!("{count} of {all} pixels of the screen are different"))
+}
+
+/// Whether an app of `paron` shows the same as the one of Xcode, from pictures of several starts of
+/// each.
+pub fn screens(theirs: &[&str], ours: &[&str]) -> Result<String, String> {
+    let pictures = |files: &[&str]| -> Result<Vec<Png>, String> {
+        files
+            .iter()
+            .map(|file| png::decode(&read(Path::new(file))?))
+            .collect()
+    };
+    compare_starts(&pictures(theirs)?, &pictures(ours)?)
+}
+
+/// A part of the screen that is not the same each time that the app of Xcode starts, such as an
+/// animation or the time, says nothing about `paron`. It is counted by itself, for a person to look at.
+fn compare_starts(theirs: &[Png], ours: &[Png]) -> Result<String, String> {
+    let (Some(first), false) = (theirs.first(), ours.is_empty()) else {
+        return Err("there is no picture to compare".to_string());
+    };
+    let is_other_size = |it: &Png| (it.width, it.height) != (first.width, first.height);
+    if theirs.iter().chain(ours).any(is_other_size) {
+        return Ok("different: the screens have another size".to_string());
+    }
+    let is_pair = |one| ours.iter().any(|two| compare_screens(one, two).is_none());
+    if theirs.iter().any(is_pair) {
+        return Ok("same".to_string());
+    }
+    let (mut different, mut changing) = (0, 0);
+    let mut rows = None;
+    for at in bar(first)..first.pixels.len() {
+        let is_found = |one: &Png| {
+            ours.iter()
+                .any(|two| is_same(one.pixels[at], two.pixels[at]))
+        };
+        if theirs.iter().any(is_found) {
+            continue;
+        }
+        if theirs
+            .iter()
+            .all(|one| is_same(one.pixels[at], first.pixels[at]))
+        {
+            different += 1;
+            let row = at / first.width as usize;
+            rows = Some((rows.map_or(row, |(top, _)| top), row));
+        } else {
+            changing += 1;
+        }
+    }
+    let changes = format!("{changing} pixels change with each start of Xcode's app");
+    Ok(match rows {
+        Some((top, bottom)) => {
+            format!("different: {different} pixels, in the rows {top} to {bottom}; {changes}")
+        }
+        None => format!("same, but {changes}"),
+    })
 }
 
 #[cfg(test)]
