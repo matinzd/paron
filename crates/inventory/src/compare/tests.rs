@@ -426,6 +426,24 @@ fn a_name_that_is_not_in_the_list_is_refused() {
     std::fs::remove_dir_all(out).unwrap();
 }
 
+/// The script goes to the folder of the repository, which also has a folder `docs`.
+#[test]
+fn the_folder_with_linux_is_looked_for_where_the_person_is() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/try-real-app.sh");
+    let here = std::env::temp_dir().join(format!("paron-linux-{}", std::process::id()));
+    std::fs::create_dir_all(&here).unwrap();
+    let run = std::process::Command::new(script)
+        .args(["Bark", "out", "docs"])
+        .env_remove("RUNNER_ENVIRONMENT")
+        .current_dir(&here)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(here).unwrap();
+    assert!(!run.status.success());
+    let error = String::from_utf8_lossy(&run.stderr);
+    assert!(error.contains("docs: No such file or directory"), "{error}");
+}
+
 /// The scripts of others must not run on the computer of a person, and their apps must not open there. There
 /// is no such app, so that this test starts nothing when a script does not refuse it.
 #[test]
