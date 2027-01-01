@@ -373,8 +373,8 @@ its defaults too. On a Mac, it is Xcode that shows them.
   message**. The description of App Intents must name an Xcode too, and has the `99T999` of Swift
   Build.
 * **In a build for the simulator, a framework has the identifier of an app** in its entitlements, and
-  the signature of an app can have an empty list of them. An app also keeps the entitlements for the
-  sandbox of a Mac there. Xcode writes none of these. The simulator does not look at them.
+  the signature of an app can have an empty list of them. An app also keeps the entitlements that
+  are only for a Mac there. Xcode writes none of these. The simulator does not look at them.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
   stops such a build.
 * **An app for the App Store keeps the `aps-environment` of its entitlements file**, usually

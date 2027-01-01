@@ -2031,19 +2031,38 @@ fn with_identity(own: &[u8], granted: &[u8]) -> Vec<u8> {
     crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(own)).into_bytes()
 }
 
-/// Whether an entitlement is only for the sandbox of a Mac. An app for both systems often has one
-/// file with all of them. No profile for iOS has these, so a device refuses an app that asks for one.
-/// Measured with Xcode 27.2, which keeps only this part of `com.apple.security.`.
+/// Whether an entitlement is only for a Mac: one of its sandbox or of its hardened runtime. An app
+/// for both systems often has one file with all of them. No profile for iOS has these, so a device
+/// refuses an app that asks for one. Xcode 27.2 leaves them out. It has a list of what it keeps, which
+/// nobody describes, so a name that is not here stays and gets the warning about the profile.
 fn is_for_a_mac(key: &str) -> bool {
-    const FOR_IOS: [&str; 4] = [
-        "attestation.access",
-        "exception.",
-        "hardened-process",
-        "system-groups",
+    const NAMES: [&str; 15] = [
+        "app-sandbox",
+        "automation.apple-events",
+        "cs.allow-dyld-environment-variables",
+        "cs.allow-jit",
+        "cs.allow-unsigned-executable-memory",
+        "cs.debugger",
+        "cs.disable-executable-page-protection",
+        "cs.disable-library-validation",
+        "get-task-allow",
+        "hypervisor",
+        "inherit",
+        "print",
+        "scripting-targets",
+        "smartcard",
+        "virtualization",
     ];
-    key.strip_prefix("com.apple.security.").is_some_and(|name| {
-        name != "application-groups" && !FOR_IOS.iter().any(|it| name.starts_with(it))
-    })
+    const GROUPS: [&str; 6] = [
+        "assets.",
+        "device.",
+        "files.",
+        "network.",
+        "personal-information.",
+        "temporary-exception.",
+    ];
+    key.strip_prefix("com.apple.security.")
+        .is_some_and(|name| NAMES.contains(&name) || GROUPS.iter().any(|it| name.starts_with(it)))
 }
 
 /// The entitlements that Xcode gives an app for iOS, of the ones that the project names.
@@ -2517,26 +2536,23 @@ pub(crate) mod tests {
             "application-identifier",
             "aps-environment",
             "com.apple.developer.healthkit",
-            "com.apple.private.security.container-required",
-            "com.apple.security",
             "com.apple.security.application-groups",
-            "com.apple.security.attestation.access",
-            "com.apple.security.exception.mach-lookup.global-name",
+            "com.apple.security.cs.jit-write-allowlist",
+            "com.apple.security.exception.files.absolute-path.read-only",
             "com.apple.security.hardened-process",
             "com.apple.security.hardened-process.hardened-heap",
             "com.apple.security.system-groups",
-            "com.apple.vm.networking",
         ];
         let left_out = [
             "com.apple.security.app-sandbox",
-            "com.apple.security.application-groups.invented",
+            "com.apple.security.assets.pictures.read-write",
             "com.apple.security.cs.allow-jit",
             "com.apple.security.device.camera",
             "com.apple.security.files.user-selected.read-only",
             "com.apple.security.get-task-allow",
-            "com.apple.security.invented",
             "com.apple.security.network.client",
             "com.apple.security.personal-information.location",
+            "com.apple.security.print",
             "com.apple.security.temporary-exception.mach-lookup.global-name",
         ];
         let keys = kept.iter().chain(&left_out);
