@@ -7,7 +7,7 @@
 # build needs. With `sh -s -- -y` in place of `sh`, it does not ask.
 set -eu
 
-version=0.1.0-alpha.6
+version=0.1.0-alpha.7
 swift=6.4
 # The first Ubuntu with the packages below, and the oldest glibc that the download runs with.
 ubuntu=26.04
