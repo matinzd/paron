@@ -12,18 +12,17 @@ open_app() { # <device> <folder of the app> <picture> <seconds that it must run,
     sleep "$4"
     rm -f "$3"
     # Something can move all the time. On a busy Mac, an app shows nothing at first, in some cases for more
-    # than a minute.
+    # than a minute. These pictures do not count.
     tries=0
     end=$(($(date +%s) + 180))
-    while [ "$(date +%s)" -lt $end ]; do
+    while [ $tries -lt 10 ] && [ "$(date +%s)" -lt $end ]; do
         sleep 1
         xcrun simctl io "$1" screenshot "$3.new" >/dev/null 2>&1
-        is_still=$(cmp -s "$3" "$3.new" && echo yes || true)
-        mv "$3.new" "$3"
-        tries=$((tries + 1))
-        if [ -n "$is_still" ] || [ $tries -ge 10 ]; then
-            target/release/inventory shows "$3" && break
+        if target/release/inventory shows "$3.new"; then
+            ! cmp -s "$3" "$3.new" || break
+            tries=$((tries + 1))
         fi
+        mv "$3.new" "$3"
     done
     rm -f "$3.new"
     kill -0 "$pid" || return
