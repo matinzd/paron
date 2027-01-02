@@ -1388,8 +1388,8 @@ differences should change what the app shows, but only the values are compared, 
 * **The order of views and constraints** that only some size classes have, where views are deep in
   others.
 * **The size of a controller's view** for iOS 17 and later, in a document without a `<device>` whose
-  `<deployment>` has a version. `ibtool` takes the size for an older system when the version is iOS 19
-  or older, and the frame in the document when it is iOS 24 or newer. `paron` always takes the frame.
+  `<deployment>` has a version. `ibtool` takes the size for an older system when the version is below
+  5888 (`0x1700`, iOS 17), and the frame in the document otherwise. `paron` always takes the frame.
   The system gives the view its size when it opens.
 * **The centre of a tab bar** in a document that has the bar at an odd place. A tab bar controller
   places its bar itself.
