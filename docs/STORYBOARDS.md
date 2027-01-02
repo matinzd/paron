@@ -313,6 +313,21 @@ of the view that holds it:
   that says so but has no constraints keeps its frame. A view with the key gets the
   autoresizing mask 36, which changes nothing, whatever the document says.
 
+A storyboard has constraints only with `useAutolayout="YES"`. Without it, `ibtool` leaves out all of
+them without a word, and `paron` gives a warning. `WithoutAutoLayout.storyboard` in the tests has
+these rules:
+
+* `translatesAutoresizingMaskIntoConstraints`, `preferredMaxLayoutWidth` and the old layout guides
+  are left out too.
+* A view without an `<autoresizingMask>` has the mask 40, which keeps its place between the top and
+  the bottom, and not 36.
+* A content view with constraints loses them, but its cell still gets the four constraints that
+  `ibtool` adds for them. With the [older form](#collection-views) of the content view, the
+  constraints of the cell itself stay. The ones of the views inside do not.
+* `ibtool` itself crashes if constraints use `<layoutGuides>` of the document. `paron` compiles it.
+
+In a xib, `useAutolayout` changes nothing.
+
 In the simulator, `Constraints.storyboard` compiled by `paron` and by `ibtool` gives the
 same frames for every view, on a screen wider than the one it was drawn for.
 
@@ -392,7 +407,7 @@ them before all others: the leading edges, the top or the bottom edges, and no h
 
 * `useSafeAreas` of the document decides what a view has that says nothing. With it, the view has a
   safe area and only the guides in the document. Without it, the view has both guides, also when
-  the document has none, and the nib has no empty guide for the safe area. A view that declares a
+  the document has none but uses Auto Layout, and the nib has no empty guide for the safe area. A view that declares a
   safe area itself is as with `useSafeAreas`.
 * A document that says that it is for a system before iOS 17 has both guides also with a safe area.
   Its `<deployment>` has a `version` below `0x1100`, or 4352. `0x0900` is iOS 9.

@@ -1,8 +1,88 @@
 //! The constraints of Auto Layout.
 
-use super::{Graph, at, id_of, name_class, number, number_attribute, same, variation};
+use super::{Graph, at, collection, id_of, name_class, number, number_attribute, same, variation};
 use crate::formats::xml::{self, Element};
 use crate::ib::nib::Value;
+
+/// Whether the views of a document have constraints. In a storyboard that does not say so, `ibtool`
+/// leaves them out without a word, with the guides beside them. It does not look at this in a xib.
+pub(super) fn is_on(document: &Element) -> bool {
+    document.child("scenes").is_none() || document.flag("useAutolayout", false)
+}
+
+/// The mask of a view that has none, when Auto Layout is off: it keeps its height, and its place
+/// between the top and the bottom.
+fn stock_mask() -> Element {
+    xml::parse(
+        "<autoresizingMask key=\"autoresizingMask\" flexibleMinY=\"YES\" flexibleMaxY=\"YES\"/>",
+    )
+    .expect("the mask parses")
+}
+
+/// Leave out what only Auto Layout needs, when it is not on.
+pub(super) fn settle(document: &mut Element) {
+    if !is_on(document) {
+        remove(document);
+    }
+}
+
+fn remove(element: &mut Element) {
+    for name in [
+        "preferredMaxLayoutWidth",
+        "translatesAutoresizingMaskIntoConstraints",
+    ] {
+        element.attributes.remove(name);
+    }
+    if element.name == "collectionViewCellContentView" {
+        // The cell still gets the constraints that `ibtool` adds for the ones it leaves out.
+        let lists = element.children.iter_mut();
+        for constraint in lists
+            .filter(|child| child.name == "constraints")
+            .flat_map(|list| &mut list.children)
+        {
+            let placeholder = ("placeholder".to_string(), "YES".to_string());
+            constraint.attributes.extend([placeholder]);
+        }
+    } else if !collection::has_old_content_view(element) {
+        // A cell with an old content view keeps its own.
+        element
+            .children
+            .retain(|child| !["constraints", "layoutGuides"].contains(&child.name.as_str()));
+        for variation in &mut element.children {
+            if variation.name == "variation" {
+                let parts = &mut variation.children;
+                parts.retain(|part| part.name != "mask" || !part.is_for("constraints"));
+            }
+        }
+    }
+    let is_view = element
+        .children_named("rect")
+        .any(|rect| rect.is_for("frame"));
+    if is_view && element.child("autoresizingMask").is_none() {
+        element.children.push(stock_mask());
+    }
+    element.children.iter_mut().for_each(remove);
+}
+
+/// How many constraints [`settle`] leaves out.
+fn lost(element: &Element) -> usize {
+    let keeps_its_own = collection::has_old_content_view(element);
+    let children = element.children.iter();
+    let children = children.filter(|child| !(keeps_its_own && child.name == "constraints"));
+    let inside: usize = children.map(lost).sum();
+    inside + usize::from(element.name == "constraint")
+}
+
+/// Say that a document has constraints for nothing.
+pub(super) fn left_out(document: &Element, warnings: &mut Vec<String>) {
+    let count = lost(document);
+    if count > 0 && !is_on(document) {
+        warnings.push(format!(
+            "Auto Layout is off, because the document does not have useAutolayout=\"YES\", so \
+             constraints are left out, as with Xcode: {count}"
+        ));
+    }
+}
 
 /// An attribute a constraint relates: its `NSLayoutAttribute` number, the plain
 /// attribute behind a margin one, and which way that margin lies.

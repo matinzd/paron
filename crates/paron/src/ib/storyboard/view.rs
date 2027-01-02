@@ -331,7 +331,7 @@ pub(super) fn build_view(
     let can_have_safe_area = has_guides || is_bar || (is_beside && is_plain);
     let has_safe_area =
         safe_area(element).is_some() || (can_have_safe_area && graph.context.uses_safe_areas());
-    let has_old_guides = has_guides && !graph.context.is_xib();
+    let has_old_guides = has_guides && graph.context.can_have_old_guides();
     let guides = match scope.scene.filter(|_| has_old_guides) {
         Some(scene) => {
             let is_enough = has_safe_area && !graph.context.is_for_old_guides();
