@@ -48,6 +48,8 @@ source is used in its place ([more](ASSETS.md)).
   control, a date picker, a picker, a colour well, a paste control, a refresh control and a control
   of the app.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
+* **A constraint with `symbolic="NO"` and no `symbolType`**, which Xcode does not write. `ibtool` takes it
+  as a constraint without standard spacing.
 * **A menu at the top of a xib.** Also the accessibility settings of an object that is no view:
   `ibtool` drops them without a message.
 * **In a xib, a controller that holds other controllers or cells, and a collection view controller.**
@@ -242,6 +244,9 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
 * **A PDF that is kept as a vector** is copied with all its pages and its rotation. iOS draws the
   first page, as with `actool`, but it turns the page. There is a warning for both.
 * **The file is larger than `actool`'s**, which predicts pixels before it compresses them.
+* **The large picture of an app icon is only in `Assets.car`.** When the icon has a dark or a tinted
+  variant and `--standalone-icon-behavior` is `all`, `actool` also writes it as a loose file,
+  `AppIcon1024x1024.png`. There is **no message**. iOS shows the icon without it.
 * **Three entries that `actool` adds are not there**, with **no message**: the icon once more for
   iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
   pictures together in one. The app looks the same in the iOS 27.2 simulator.
@@ -303,6 +308,9 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 * **Some substitutions of a string catalogue** (`%#@files@`) stop the build: one that varies by device
   or by width, or not at all, one in a text that varies itself, and one whose name has other signs than
   English letters, digits and `_`. Plurals work.
+* **A language of a string catalogue keeps its name**, with **no message**. Xcode writes the name that is
+  usual now: the texts for `kmr-TR` are in `ku-TR.lproj`, and those for `iw` in `he.lproj`. The system
+  finds both.
 * **A text of a string catalogue that varies in two ways at the same place**, such as by device and by
   plural, stops the build. Xcode keeps one of them, without a message. This is also true when one of
   the two has no texts, and for a way that Xcode does not know.
@@ -401,6 +409,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
   Such a call is a mistake in C++, and the open clang leaves out the check of `this` that Apple's
   clang keeps.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
+* **A static library for a real iPhone links into an app for the simulator**, with **no message**. Apple's
+  linker stops there. The app can then stop when it uses such a library. Ask the makers of the library
+  for an XCFramework, which has one for each.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).
 * **Some macros of Apple's frameworks are missing**, and a file that uses one stops the

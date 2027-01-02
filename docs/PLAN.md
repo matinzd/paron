@@ -40,7 +40,10 @@ Later, after the storyboards:
 * **Real apps build.** Of a fixed list of 30 different open source projects that Xcode builds, at
   least 27 build on Linux without a change to the project, start in the simulator and show the same
   first screen as Xcode's build. The list has at least five apps with CocoaPods, a React Native
-  app, an app with a widget and an app with Core Data.
+  app, an app with a widget and an app with Core Data. On 2 January 2027, 36 apps that `paron`
+  built on a Mac had the same first screen as Xcode's build
+  ([result](SWIFT_BUILD.md#all-apps-on-the-macs-of-github)). For builds on Linux, this is checked
+  only for three small apps, so the condition is not met yet.
 * **A real iPhone runs them.** Three of these apps, built and signed on Linux, run on an iPhone
   with the right icon and images. Three example apps do since 29 December 2026.
 * **The App Store takes them.** An upload that was built on Linux is processed, and installs
