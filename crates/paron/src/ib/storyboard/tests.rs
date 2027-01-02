@@ -1406,7 +1406,7 @@ fn a_storyboard_for_the_ipad_has_the_size_of_the_ipad() {
 }
 
 #[test]
-fn a_storyboard_for_a_system_before_ios_17_has_the_old_guides_too() {
+fn a_storyboard_for_a_system_before_ios_11_has_the_old_guides_too() {
     for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
         let options = Options {
             minimum_os: Some(target),
@@ -1416,7 +1416,7 @@ fn a_storyboard_for_a_system_before_ios_17_has_the_old_guides_too() {
         let compiled = compiled.expect("compiles");
         assert_same_catalogue(&compiled, &format!("{folder}OldGuides.storyboardc"));
     }
-    // Measured with ibtool: iOS 16 has them, and iOS 17 does not.
+    // Measured with ibtool: 0x1100 is iOS 11.
     let text = source_text("OldGuides.storyboard");
     let has_guides = |version: &str| {
         let text = text.replace("version=\"2304\"", &format!("version=\"{version}\""));
@@ -1427,7 +1427,7 @@ fn a_storyboard_for_a_system_before_ios_17_has_the_old_guides_too() {
             .flat_map(|bytes| bytes.windows(14))
             .any(|part| part == b"_UILayoutGuide")
     };
-    assert_eq!(["4096", "4352"].map(has_guides), [true, false]);
+    assert_eq!(["4351", "4352"].map(has_guides), [true, false]);
 }
 
 #[test]

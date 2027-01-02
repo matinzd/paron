@@ -250,7 +250,7 @@ impl<'a> Context<'a> {
             .is_some_and(|document| document.flag("useSafeAreas", false))
     }
 
-    /// Whether the document says that it is for a system before iOS 17. Then its views
+    /// Whether the document says that it is for a system before iOS 11. Then its views
     /// have the old layout guides next to a safe area.
     fn is_for_old_guides(&self) -> bool {
         let dependencies = self
