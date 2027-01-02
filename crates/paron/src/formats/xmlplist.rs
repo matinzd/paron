@@ -3,7 +3,7 @@
 //! Xcode's `version.plist` and many `Info.plist` files are XML, so reading
 //! build numbers means parsing them. Only the plist-relevant subset is
 //! supported: `<dict>`, `<array>`, `<string>`, `<integer>`, `<real>`,
-//! `<true/>` and `<false/>`, with comments and the doctype ignored.
+//! `<true/>` and `<false/>`, with `CDATA` sections, and with comments and the doctype ignored.
 
 use crate::formats::plist::{MAX_DEPTH, Plist, Scalar};
 use crate::formats::xml::escape;
@@ -130,17 +130,31 @@ impl<'a> Parser<'a> {
         Some((&rest[..length], empty))
     }
 
-    /// Read text up to `</name>`, as it is written: spaces in a string count.
+    /// Read text up to `</name>`, as it is written: spaces in a string count. As with Apple's
+    /// reader, only a key, a string and a real number can have `CDATA` sections.
     fn text_until(&mut self, name: &str) -> Result<String, XmlPlistError> {
-        let rest = self.rest();
-        let end = rest.find('<').unwrap_or(rest.len());
-        self.bump(end);
+        let has_sections = matches!(name, "key" | "string" | "real");
+        let mut text = String::new();
+        loop {
+            let rest = self.rest();
+            let end = rest.find('<').unwrap_or(rest.len());
+            text.push_str(&crate::formats::xml::decode_entities(&rest[..end]));
+            self.bump(end);
+            let Some(section) = self.rest().strip_prefix("<![CDATA[") else {
+                break;
+            };
+            if !has_sections {
+                break;
+            }
+            self.skip_past("]]>")?;
+            text.push_str(&section[..section.len() - self.rest().len() - "]]>".len()]);
+        }
         let closing = format!("</{name}>");
         if !self.rest().starts_with(&closing) {
             return Err(XmlPlistError::Malformed(format!("missing {closing}")));
         }
         self.bump(closing.len());
-        Ok(crate::formats::xml::decode_entities(&rest[..end]))
+        Ok(text)
     }
 
     fn value(&mut self, depth: usize) -> Result<Plist, XmlPlistError> {
@@ -365,6 +379,45 @@ mod tests {
             panic!("expected array");
         };
         assert_eq!(list.len(), 2);
+    }
+
+    #[test]
+    fn a_cdata_section_is_text() {
+        // What `plutil` reads and refuses.
+        let read = |element: &str| parse(&format!("<plist>{element}</plist>"));
+        for (element, text) in [
+            (
+                "<string><![CDATA[a &amp; b <c>]]></string>",
+                "a &amp; b <c>",
+            ),
+            (
+                "<string> x &amp; <![CDATA[<b>]]> y </string>",
+                " x & <b> y ",
+            ),
+            ("<string><![CDATA[a]]><![CDATA[b]]></string>", "ab"),
+            ("<string><![CDATA[]]></string>", ""),
+            (
+                "<string><![CDATA[a<!-- c -->]]]]></string>",
+                "a<!-- c -->]]",
+            ),
+            ("<real><![CDATA[1.5]]></real>", "1.5"),
+        ] {
+            let value = read(element).expect(element);
+            assert_eq!(value.as_str_value(), Some(text), "{element}");
+        }
+        let Ok(Plist::Dict(keys)) = read("<dict><key><![CDATA[K&]]>z</key><true/></dict>") else {
+            panic!("expected a dictionary");
+        };
+        assert_eq!(keys.keys(), ["K&z"]);
+        for element in [
+            "<integer><![CDATA[42]]></integer>",
+            "<data><![CDATA[AAEC]]></data>",
+            "<date><![CDATA[2020-01-01T00:00:00Z]]></date>",
+            "<string><![CDATA[a</string>",
+            "<![CDATA[a]]><string>b</string>",
+        ] {
+            read(element).expect_err(element);
+        }
     }
 
     #[test]
