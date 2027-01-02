@@ -411,7 +411,7 @@ them before all others: the leading edges, the top or the bottom edges, and no h
   safe area and only the guides in the document. Without it, the view has both guides, also when
   the document has none but uses Auto Layout, and the nib has no empty guide for the safe area. A view that declares a
   safe area itself is as with `useSafeAreas`.
-* A document that says that it is for a system before iOS 17 has both guides also with a safe area.
+* A document that says that it is for a system before iOS 11 has both guides also with a safe area.
   Its `<deployment>` has a `version` below `0x1100`, or 4352. `0x0900` is iOS 9.
 * Only a plain view, a scroll view and a stack view have them. A table as the view of a controller
   has none.

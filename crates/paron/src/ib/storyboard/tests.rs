@@ -1416,7 +1416,7 @@ fn a_storyboard_for_a_system_before_ios_17_has_the_old_guides_too() {
         let compiled = compiled.expect("compiles");
         assert_same_catalogue(&compiled, &format!("{folder}OldGuides.storyboardc"));
     }
-    // Measured with ibtool: iOS 16 has them, and iOS 17 does not.
+    // Measured with ibtool: 0x1000 (iOS 10) has them, and 0x1100 (iOS 11) does not.
     let text = source_text("OldGuides.storyboard");
     let has_guides = |version: &str| {
         let text = text.replace("version=\"2304\"", &format!("version=\"{version}\""));
