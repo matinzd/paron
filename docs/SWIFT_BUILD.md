@@ -739,6 +739,23 @@ The table of the run has the result for each app. It is no error, because a pers
 cause. `report.html` in the results of an app has the differences between the files of both. There is none
 when the app of Xcode cannot be installed or started.
 
+On 1 and 2 January 2027, I compared the 37 apps that build, and looked at each pair of first screens:
+
+* **36 apps look the same as with Xcode.** The edges of some vector drawings differ by a few shades
+  that only a program sees. Animations and pictures from the network differ with each start, with
+  Xcode too. Rocket.Chat stays on its splash screen in both builds, so it proves less than the others.
+  In some starts, the simulator shows the black island at the top, with the builds of both tools.
+* **Seafile has nothing to compare with.** Xcode cannot build it for the simulator, because a library in
+  it is only for a real iPhone.
+* **The comparison found four faults, which are fixed:** settings with `true` or `false` in
+  storyboards, translations that several targets share, entitlements that are only for a Mac, and
+  storyboards without Auto Layout. Most of them were only in the files, not on the first screen.
+
+These are builds of `paron` on a Mac, with the engine, the tools and the linker that it uses on Linux. The
+[three things](#the-comparison-with-xcode) that are only on Linux are not tested. So this does not show that
+builds on Linux look the same. That is known only for three of the
+[small apps](#small-apps-on-linux): Actual Budget, Clendar and Phonetic.
+
 ### Small apps on Linux
 
 Apple's terms do not permit the SDK on a computer of another make ([more](APPLE.md)), so the Linux

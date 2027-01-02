@@ -1229,6 +1229,8 @@ does not show those translations, whichever tool built it.
   object. That goes for up to 7 ASCII characters, 9 of 64 common ones or 11 of the 32 most common.
   The attributed text of a longer one has no key, and UIKit shows that one. So an app built with
   Xcode does not translate the text of such a text view either.
+  The same happens when the short text is equal to the restoration identifier of the text view, and
+  `paron` does translate that one.
 
 ## Button styles
 
@@ -1385,6 +1387,10 @@ differences should change what the app shows, but only the values are compared, 
   that name each other.
 * **The order of views and constraints** that only some size classes have, where views are deep in
   others.
+* **The size of a controller's view** for iOS 17 and later, in a document without a `<device>` whose
+  `<deployment>` has a version. `ibtool` takes the size for an older system when the version is iOS 19
+  or older, and the frame in the document when it is iOS 24 or newer. `paron` always takes the frame.
+  The system gives the view its size when it opens.
 * **The centre of a tab bar** in a document that has the bar at an odd place. A tab bar controller
   places its bar itself.
 * **Two files for one xib.** For one xib, `ibtool` writes a folder with a nib for iOS 11 and later and
