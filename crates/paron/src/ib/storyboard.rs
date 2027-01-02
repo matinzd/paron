@@ -145,6 +145,8 @@ struct Context<'a> {
     plug_in: PlugIn,
     /// Whether the colours are the ones the document means, which they are since Xcode 8.
     is_colour_matched: bool,
+    /// Whether views have constraints. See [`auto_layout::is_on`].
+    uses_auto_layout: bool,
     /// The size classes whose values are where they always are, and not only in the lists of
     /// [`variation`].
     size_classes: SizeClasses,
@@ -246,13 +248,6 @@ impl<'a> Context<'a> {
     fn uses_safe_areas(&self) -> bool {
         self.document
             .is_some_and(|document| document.flag("useSafeAreas", false))
-    }
-
-    /// Whether the views of the scenes can have the old layout guides, which need Auto Layout. A xib
-    /// has no scenes.
-    fn can_have_old_guides(&self) -> bool {
-        self.document
-            .is_some_and(|document| !self.is_xib() && auto_layout::is_on(document))
     }
 
     /// Whether the document says that it is for a system before iOS 17. Then its views
@@ -380,6 +375,7 @@ fn compile_with(
         minimum_os: options.minimum_os,
         plug_in: PlugIn::of(&document),
         is_colour_matched: document.flag("colorMatched", false),
+        uses_auto_layout: auto_layout::is_on(&document),
         size_classes,
         frames: &layout::Frames::default(),
         others,
@@ -972,6 +968,7 @@ pub fn warnings_after_compiling(document: &Element, is_base: bool) -> Vec<String
 fn unused_settings(document: &Element) -> Vec<String> {
     let mut document = without_unused_scenes(document);
     auto_layout::settle(&mut document);
+    connections::remove_lost(&mut document);
     unused::settings(&document)
 }
 
@@ -990,6 +987,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         minimum_os: None,
         plug_in: PlugIn::default(),
         is_colour_matched: true,
+        uses_auto_layout: true,
         size_classes: SizeClasses::default(),
         frames: &layout::Frames::default(),
         others: &RefCell::default(),

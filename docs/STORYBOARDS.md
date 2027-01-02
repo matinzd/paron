@@ -326,7 +326,9 @@ these rules:
   constraints of the cell itself stay. The ones of the views inside do not.
 * `ibtool` itself crashes if constraints use `<layoutGuides>` of the document. `paron` compiles it.
 
-In a xib, `useAutolayout` changes nothing.
+A xib keeps its constraints without `useAutolayout`. But the mask of a view without an
+`<autoresizingMask>` is 40 there too, and a view that constraints place keeps the mask of the
+document, also for a system before iOS 17. `WithoutAutoLayout.xib` has this.
 
 In the simulator, `Constraints.storyboard` compiled by `paron` and by `ibtool` gives the
 same frames for every view, on a screen wider than the one it was drawn for.

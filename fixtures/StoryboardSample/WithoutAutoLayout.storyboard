@@ -55,6 +55,9 @@
                                                 <constraint firstItem="off-in-aaa" firstAttribute="leading" secondItem="off-cc-aaa" secondAttribute="leading" constant="10" id="off-c3-aaa"/>
                                             </constraints>
                                         </collectionViewCellContentView>
+                                        <connections>
+                                            <outlet property="inset" destination="off-c3-aaa" id="off-ou-aaa"/>
+                                        </connections>
                                     </collectionViewCell>
                                     <collectionViewCell opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" reuseIdentifier="Old" id="off-oc-aaa">
                                         <rect key="frame" x="110" y="0.0" width="100" height="100"/>

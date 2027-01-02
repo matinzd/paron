@@ -239,6 +239,7 @@ fn in_order(nib: &Nib) -> Nib {
             minimum_os: None,
             plug_in: PlugIn::default(),
             is_colour_matched: true,
+            uses_auto_layout: true,
             size_classes: SizeClasses::default(),
             frames: &layout::Frames::default(),
             others: &RefCell::default(),
@@ -1183,14 +1184,36 @@ fn a_storyboard_that_does_not_ask_for_auto_layout_has_none() {
         warnings_after_compiling(&storyboard, false),
         [
             "Auto Layout is off, because the document does not have useAutolayout=\"YES\", so \
-             constraints are left out, as with Xcode: 6"
+             constraints are left out, as with Xcode: 6",
+            "the <outlet> inset of off-ce-aaa is left out, because off-c3-aaa is not in the same scene",
         ]
     );
-    // A xib has them anyway.
-    let xib = source_text("Constraints.xib").replace(" useAutolayout=\"YES\"", "");
-    let xib = xml::parse(&xib).expect("parses");
-    let compiled = compile(&xib, "Constraints", None).expect("compiles");
-    assert_same_as_ibtool(&compiled, "Constraints.nib", "Constraints.nib");
+    // Without the old cell, no constraint of the document is compiled.
+    let text = source_text("WithoutAutoLayout.storyboard");
+    let (before, old) = text
+        .split_once(
+            "<collectionViewCell opaque=\"NO\" clipsSubviews=\"YES\" \
+                     multipleTouchEnabled=\"YES\" contentMode=\"center\" reuseIdentifier=\"Old\"",
+        )
+        .expect("the old cell");
+    let (_, after) = old.split_once("</collectionViewCell>").expect("its end");
+    let without_old = xml::parse(&format!("{before}{after}")).expect("parses");
+    compile(&without_old, "", None).expect("compiles");
+    assert_eq!(warnings_after_compiling(&without_old, false).len(), 2);
+}
+
+#[test]
+fn a_xib_that_does_not_ask_for_auto_layout_has_its_constraints_and_other_masks() {
+    let xib = source("WithoutAutoLayout.xib");
+    for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+        let options = Options {
+            minimum_os: Some(target),
+            ..Options::default()
+        };
+        let compiled = compile_for(&xib, "WithoutAutoLayout", options).expect("compiles");
+        let name = "WithoutAutoLayout.nib";
+        assert_same_as_ibtool(&compiled, name, &format!("{folder}{name}"));
+    }
     assert_eq!(warnings(&xib, false), [""; 0]);
 }
 
