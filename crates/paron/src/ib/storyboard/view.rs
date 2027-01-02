@@ -331,7 +331,7 @@ pub(super) fn build_view(
     let can_have_safe_area = has_guides || is_bar || (is_beside && is_plain);
     let has_safe_area =
         safe_area(element).is_some() || (can_have_safe_area && graph.context.uses_safe_areas());
-    let has_old_guides = has_guides && !graph.context.is_xib();
+    let has_old_guides = has_guides && !graph.context.is_xib() && graph.context.uses_auto_layout;
     let guides = match scope.scene.filter(|_| has_old_guides) {
         Some(scene) => {
             let is_enough = has_safe_area && !graph.context.is_for_old_guides();
@@ -600,8 +600,8 @@ pub(super) fn view_attributes(
                 && collection::fills_cell(graph.context, element))
     };
     // The mask is a bit field carried in the value itself, not an object.
-    let keeps_mask =
-        graph.context.is_xib() && !is_root && !layout::is_old(graph.context.minimum_os);
+    let is_new = !is_root && !layout::is_old(graph.context.minimum_os);
+    let keeps_mask = graph.context.is_xib() && (is_new || !graph.context.uses_auto_layout);
     let mask = if is_placed && !keeps_mask {
         FIXED
     } else {

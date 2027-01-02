@@ -145,6 +145,8 @@ struct Context<'a> {
     plug_in: PlugIn,
     /// Whether the colours are the ones the document means, which they are since Xcode 8.
     is_colour_matched: bool,
+    /// Whether views have constraints. See [`auto_layout::is_on`].
+    uses_auto_layout: bool,
     /// The size classes whose values are where they always are, and not only in the lists of
     /// [`variation`].
     size_classes: SizeClasses,
@@ -348,6 +350,7 @@ fn compile_with(
     };
     let mut document = document.clone();
     text::settle(&mut document);
+    auto_layout::settle(&mut document);
     connections::remove_lost(&mut document);
     previewing::settle(&mut document)?;
     holders::settle(&mut document)?;
@@ -372,6 +375,7 @@ fn compile_with(
         minimum_os: options.minimum_os,
         plug_in: PlugIn::of(&document),
         is_colour_matched: document.flag("colorMatched", false),
+        uses_auto_layout: auto_layout::is_on(&document),
         size_classes,
         frames: &layout::Frames::default(),
         others,
@@ -901,11 +905,13 @@ pub fn target_warning(minimum_os: Option<&str>) -> Option<String> {
 /// The screen still works without it. A scene that nothing leads to says nothing.
 pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     let mut document = without_unused_scenes(document);
+    let mut warnings = Vec::new();
+    auto_layout::left_out(&document, &mut warnings);
+    auto_layout::settle(&mut document);
     text::settle(&mut document);
     if document.child("scenes").is_some() {
         table::settle(&mut document, false);
     }
-    let mut warnings = Vec::new();
     let document = &document;
     if is_base {
         text::lost_in_base(document, &mut warnings);
@@ -960,7 +966,10 @@ pub fn warnings_after_compiling(document: &Element, is_base: bool) -> Vec<String
 }
 
 fn unused_settings(document: &Element) -> Vec<String> {
-    unused::settings(&without_unused_scenes(document))
+    let mut document = without_unused_scenes(document);
+    auto_layout::settle(&mut document);
+    connections::remove_lost(&mut document);
+    unused::settings(&document)
 }
 
 /// The document as far as it compiles.
@@ -978,6 +987,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         minimum_os: None,
         plug_in: PlugIn::default(),
         is_colour_matched: true,
+        uses_auto_layout: true,
         size_classes: SizeClasses::default(),
         frames: &layout::Frames::default(),
         others: &RefCell::default(),

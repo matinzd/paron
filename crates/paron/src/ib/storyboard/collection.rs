@@ -288,6 +288,11 @@ pub(super) fn content_view(cell: &Element) -> Option<&Element> {
         .filter(|_| cell.name == "collectionViewCell")
 }
 
+/// Whether the content view of a cell is a plain `<view>`, which has its constraints in the cell.
+pub(super) fn has_old_content_view(cell: &Element) -> bool {
+    content_view(cell).is_some_and(|content| content.name == "view")
+}
+
 /// List what is in a cell. The content view that a document has as a plain `<view>`, which is
 /// older than `<collectionViewCellContentView>`, is not listed, and its constraints come last. What
 /// the cell has beside it, such as the preview of a segue, comes after the guides.

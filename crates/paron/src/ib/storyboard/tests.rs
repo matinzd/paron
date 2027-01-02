@@ -239,6 +239,7 @@ fn in_order(nib: &Nib) -> Nib {
             minimum_os: None,
             plug_in: PlugIn::default(),
             is_colour_matched: true,
+            uses_auto_layout: true,
             size_classes: SizeClasses::default(),
             frames: &layout::Frames::default(),
             others: &RefCell::default(),
@@ -686,7 +687,7 @@ fn what_a_bar_cannot_have_is_refused_by_name() {
 
     let bar = |bar: &str| {
         let text = format!(
-            "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+            "<document useAutolayout=\"YES\" initialViewController=\"V-1\"><scenes><scene><objects>\
              <navigationController id=\"V-1\">{bar}<connections><segue \
              id=\"S-1\" kind=\"relationship\" relationship=\"rootViewController\" \
              destination=\"V-2\"/></connections></navigationController>\
@@ -904,7 +905,7 @@ fn the_smallest_size_of_a_scaled_font_is_in_quarters_of_a_point() {
 /// A scene with one view inside its own.
 fn scene_with(view: &str) -> Element {
     let text = format!(
-        "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+        "<document useAutolayout=\"YES\" initialViewController=\"V-1\"><scenes><scene><objects>\
          <viewController id=\"V-1\"><view key=\"view\" id=\"W-1\"><subviews>{view}</subviews></view>\
          </viewController></objects></scene></scenes></document>"
     );
@@ -1166,6 +1167,54 @@ fn a_collection_cell_that_no_program_can_ask_for_gives_a_warning() {
             "the <collectionReusableView> H-1 has no reuse identifier, so it is left out",
         ]
     );
+}
+
+#[test]
+fn a_storyboard_that_does_not_ask_for_auto_layout_has_none() {
+    let storyboard = source("WithoutAutoLayout.storyboard");
+    for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+        let options = Options {
+            minimum_os: Some(target),
+            ..Options::default()
+        };
+        let compiled = compile_for(&storyboard, "", options).expect("compiles");
+        assert_same_catalogue(&compiled, &format!("{folder}WithoutAutoLayout.storyboardc"));
+    }
+    assert_eq!(
+        warnings_after_compiling(&storyboard, false),
+        [
+            "Auto Layout is off, because the document does not have useAutolayout=\"YES\", so \
+             constraints are left out, as with Xcode: 6",
+            "the <outlet> inset of off-ce-aaa is left out, because off-c3-aaa is not in the same scene",
+        ]
+    );
+    // Without the old cell, no constraint of the document is compiled.
+    let text = source_text("WithoutAutoLayout.storyboard");
+    let (before, old) = text
+        .split_once(
+            "<collectionViewCell opaque=\"NO\" clipsSubviews=\"YES\" \
+                     multipleTouchEnabled=\"YES\" contentMode=\"center\" reuseIdentifier=\"Old\"",
+        )
+        .expect("the old cell");
+    let (_, after) = old.split_once("</collectionViewCell>").expect("its end");
+    let without_old = xml::parse(&format!("{before}{after}")).expect("parses");
+    compile(&without_old, "", None).expect("compiles");
+    assert_eq!(warnings_after_compiling(&without_old, false).len(), 2);
+}
+
+#[test]
+fn a_xib_that_does_not_ask_for_auto_layout_has_its_constraints_and_other_masks() {
+    let xib = source("WithoutAutoLayout.xib");
+    for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+        let options = Options {
+            minimum_os: Some(target),
+            ..Options::default()
+        };
+        let compiled = compile_for(&xib, "WithoutAutoLayout", options).expect("compiles");
+        let name = "WithoutAutoLayout.nib";
+        assert_same_as_ibtool(&compiled, name, &format!("{folder}{name}"));
+    }
+    assert_eq!(warnings(&xib, false), [""; 0]);
 }
 
 #[test]
@@ -1663,8 +1712,8 @@ fn a_long_text_of_a_text_view_can_change() {
 fn a_layout_guide_that_ibtool_refuses_is_an_error() {
     let compiled = |guide: &str, content: &str| {
         let text = format!(
-            "<document><scenes><scene sceneID=\"S-1\"><objects><viewController id=\"C-1\" \
-             storyboardIdentifier=\"One\"><layoutGuides><viewControllerLayoutGuide \
+            "<document useAutolayout=\"YES\"><scenes><scene sceneID=\"S-1\"><objects><viewController \
+             id=\"C-1\" storyboardIdentifier=\"One\"><layoutGuides><viewControllerLayoutGuide \
              type=\"{guide}\" id=\"G-1\"/></layoutGuides><view key=\"view\" id=\"V-1\">\
              <rect key=\"frame\" x=\"0\" y=\"0\" width=\"9\" height=\"9\"/></view>{content}\
              </viewController></objects></scene></scenes></document>"
@@ -2162,7 +2211,7 @@ fn a_storyboard_using_something_unsupported_is_refused() {
 /// controller, and these scenes after it.
 fn refusal(in_view: &str, in_controller: &str, scenes: &str) -> String {
     let text = format!(
-        "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+        "<document useAutolayout=\"YES\" initialViewController=\"V-1\"><scenes><scene><objects>\
          <viewController id=\"V-1\"><view key=\"view\" id=\"WV-1\">{in_view}</view>\
          {in_controller}</viewController></objects></scene>{scenes}</scenes></document>"
     );
